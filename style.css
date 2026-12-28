@@ -21,17 +21,17 @@ main { max-width: 480px; margin: auto; padding: calc(16px + env(safe-area-inset-
 #view-add { min-height: 100dvh; display: flex; flex-direction: column; gap: 16px; }
 
 .voice { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-#mic { width: 132px; height: 132px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
-#mic svg { width: 58px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-#mic svg rect { fill: currentColor; }
-#mic.on { background: var(--rec); animation: pulse 1.4s infinite; }
+.mic { width: 132px; height: 132px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.mic svg { width: 58px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.mic svg rect { fill: currentColor; }
+.mic.on { background: var(--rec); animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--rec) 22%, transparent); } }
-@media (prefers-reduced-motion: reduce) { #mic.on { animation: none; } }
-#status { margin: 14px 0 0; font-weight: 600; font-size: 19px; }
-#heard { margin: 2px 0 0; color: var(--muted); min-height: 1.4em; }
+@media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
+.status { margin: 14px 0 0; font-weight: 600; font-size: 19px; }
+.heard { margin: 2px 0 0; color: var(--muted); min-height: 1.4em; }
 .link { color: var(--accent); padding: 10px; min-height: 44px; }
-#dictate { width: 100%; margin-top: 10px; }
-#dictate label { display: block; color: var(--muted); font-size: 15px; margin-bottom: 6px; }
+#dictate, #cal-dictate { width: 100%; margin-top: 10px; }
+#dictate label, #cal-dictate label { display: block; color: var(--muted); font-size: 15px; margin-bottom: 6px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .row button { padding: 0 16px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -46,7 +46,7 @@ main { max-width: 480px; margin: auto; padding: calc(16px + env(safe-area-inset-
 .cats button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 
 .month { display: flex; align-items: center; justify-content: space-between; }
-.month h1 { font-size: 20px; margin: 0; }
+.month h1, .month h2 { font-size: 20px; margin: 0; }
 .month button { width: 48px; height: 48px; font-size: 32px; line-height: 1; color: var(--accent); }
 .month button:disabled { opacity: .25; }
 #total { font-size: 44px; font-weight: 700; text-align: center; margin: 8px 0 22px; font-variant-numeric: tabular-nums; }
@@ -54,7 +54,7 @@ main { max-width: 480px; margin: auto; padding: calc(16px + env(safe-area-inset-
 .line { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 .track { height: 8px; border-radius: 4px; background: var(--line); margin-top: 5px; overflow: hidden; }
 .track i { display: block; height: 100%; min-width: 4px; border-radius: 4px; background: var(--accent); }
-#list h2 { font-size: 15px; color: var(--muted); margin: 24px 0 4px; font-weight: 600; }
+.days h2 { font-size: 15px; color: var(--muted); margin: 24px 0 4px; font-weight: 600; }
 .entry { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .entry span:first-child { flex: 1; }
 .entry button { width: 44px; height: 44px; margin-left: 6px; color: var(--muted); font-size: 22px; }
@@ -66,4 +66,48 @@ nav button { flex: 1; max-width: 240px; height: 60px; color: var(--muted); font-
 nav button[aria-current] { color: var(--accent); box-shadow: inset 0 3px var(--accent); }
 #toast { position: fixed; z-index: 2; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: 456px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 16px; min-height: 56px; border-radius: 14px; background: var(--text); color: var(--bg); }
 #toast button { min-height: 44px; padding: 0 10px; font-weight: 700; text-decoration: underline; }
-#view-month:not([hidden]) ~ #toast { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
+main:not(#view-add):not([hidden]) ~ #toast { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+/* ---------- Termine ---------- */
+#soon { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; font-size: 15px; }
+.cal-voice { display: flex; align-items: center; gap: 16px; }
+.cal-voice .mic { flex: none; width: 84px; height: 84px; }
+.cal-voice .mic svg { width: 38px; }
+.cal-voice .status { margin: 0; }
+.links { display: flex; justify-content: space-between; margin: 4px -10px 8px; font-size: 15px; }
+.notice { padding: 14px; margin-bottom: 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--card); }
+.notice p { margin: 0 0 10px; }
+.solid { width: 100%; min-height: 50px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.grid span { font-size: 13px; color: var(--muted); padding: 4px 0; }
+.grid button { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 50px; padding: 4px 0 9px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.grid .today { color: var(--accent); font-weight: 700; }
+.grid [aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.grid .has::after { content: ""; position: absolute; left: calc(50% - 2.5px); bottom: 2px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.appt { display: flex; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.appt time { flex: 0 0 76px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.appt b { font-weight: 500; overflow-wrap: anywhere; }
+.appt small { display: block; color: var(--muted); font-size: 14px; }
+dialog { width: calc(100% - 24px); max-width: 456px; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); overflow: auto; padding: 20px 16px; border: 0; border-radius: 18px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { margin: 0 0 12px; font-size: 20px; }
+dialog label { display: block; margin-bottom: 12px; font-size: 15px; color: var(--muted); }
+dialog input, dialog select { display: block; width: 100%; min-width: 0; min-height: 46px; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 17px; -webkit-appearance: none; appearance: none; text-align: left; }
+dialog .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+dialog .link { display: block; width: 100%; }
+.hint { margin: 8px 0; color: var(--muted); font-size: 14px; }
+.error, .danger { color: var(--rec); }
+dialog select { padding-right: 36px; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23808a85' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center / 12px; }
+
+/* Müllabfuhr: Farbe = Müllart, Buchstabe = Ort */
+.bin { flex: none; display: inline-block; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 4px; font: 700 11px/15px -apple-system, system-ui, sans-serif; text-align: center; color: #111; }
+.rest { background: #b9bdbb; } .bio { background: #7a4a24; color: #fff; } .papier { background: #7fb0f5; } .gelb { background: #ffd92e; } .gift { background: #f29be6; }
+.grid .bins { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 1px 0 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.legend span { display: flex; align-items: center; gap: 5px; }
+.legend .bin { width: 13px; min-width: 13px; height: 13px; }
+.binrow { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.binrow > span { flex: 0 0 72px; line-height: 40px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.chip { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; font-size: 15px; }
+.days h2 { margin-top: 16px; }

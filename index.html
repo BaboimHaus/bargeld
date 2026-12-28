@@ -17,12 +17,13 @@
 <body>
 <main id="view-add">
   <h1 class="sr">Ausgabe eintragen</h1>
+  <button id="soon" type="button" hidden></button>
   <section class="voice">
-    <button id="mic" type="button" aria-label="Ausgabe diktieren">
+    <button id="mic" class="mic" type="button" aria-label="Ausgabe diktieren">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
     </button>
-    <p id="status" role="status">Antippen und sprechen</p>
-    <p id="heard">„Fünfzig Euro Tanken“</p>
+    <p id="status" class="status" role="status">Antippen und sprechen</p>
+    <p id="heard" class="heard">„Fünfzig Euro Tanken“</p>
     <form id="dictate" hidden>
       <label for="dictate-text">Hier tippen, dann Mikrofon der Tastatur</label>
       <div class="row">
@@ -54,13 +55,87 @@
   <button id="export" class="wide" type="button">Alle Ausgaben als CSV exportieren</button>
 </main>
 
+<main id="view-cal" hidden>
+  <h1 class="sr">Termine</h1>
+  <section class="cal-voice">
+    <button id="cal-mic" class="mic" type="button" aria-label="Termin diktieren">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+    </button>
+    <div>
+      <p id="cal-status" class="status" role="status">Termin ansagen</p>
+      <p id="cal-heard" class="heard">„Zahnarzt am Dienstag um 14 Uhr“</p>
+    </div>
+  </section>
+  <form id="cal-dictate" hidden>
+    <label for="cal-text">Hier tippen, dann Mikrofon der Tastatur</label>
+    <div class="row">
+      <input id="cal-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Müllabfuhr jeden zweiten Mittwoch">
+      <button type="submit">Weiter</button>
+    </div>
+  </form>
+  <div class="links">
+    <button id="cal-toggle" class="link" type="button">Mit der Tastatur diktieren</button>
+    <button id="cal-new" class="link" type="button">Von Hand eintragen</button>
+  </div>
+  <div id="handover" class="notice" hidden>
+    <p id="handover-text"></p>
+    <button id="handover-btn" class="solid" type="button">In den iPhone-Kalender</button>
+  </div>
+  <header class="month">
+    <button id="cal-prev" type="button" aria-label="Vorheriger Monat">‹</button>
+    <h2 id="cal-name"></h2>
+    <button id="cal-next" type="button" aria-label="Nächster Monat">›</button>
+  </header>
+  <div id="cal-grid" class="grid"></div>
+  <p id="cal-legend" class="legend" hidden></p>
+  <div id="cal-list" class="days"></div>
+  <button id="cal-import" class="wide" type="button">Abfallkalender oder andere Kalenderdatei laden</button>
+  <input id="cal-file" type="file" accept=".ics,text/calendar" multiple hidden>
+</main>
+
+<dialog id="ev-dialog" aria-labelledby="ev-head">
+  <form id="ev-form" method="dialog">
+    <h2 id="ev-head">Termin prüfen</h2>
+    <p id="ev-note" class="hint" hidden></p>
+    <label>Was<input id="ev-title" type="text" autocomplete="off" required maxlength="200"></label>
+    <label>Tag<input id="ev-date" type="date" required></label>
+    <div class="two">
+      <label>Von<input id="ev-time" type="time"></label>
+      <label>Bis<input id="ev-end" type="time"></label>
+    </div>
+    <label>Wiederholen<select id="ev-repeat"></select></label>
+    <label id="ev-until-row">Wiederholen bis (leer = immer)<input id="ev-until" type="date"></label>
+    <label>Erinnern<select id="ev-remind"></select></label>
+    <p id="ev-error" class="error" role="alert" hidden></p>
+    <button id="ev-save" class="solid" type="submit">Speichern und erinnern lassen</button>
+    <p class="hint">Öffnet das Teilen-Menü. Dort „Kalender“ wählen: Dein iPhone-Kalender erinnert dich dann, auch wenn diese App zu ist.</p>
+    <button id="ev-save-only" class="link" type="button">Nur hier speichern, ohne Erinnerung</button>
+    <button id="ev-skip" class="link danger" type="button">Nur diesen einen Tag streichen</button>
+    <button id="ev-delete" class="link danger" type="button">Termin löschen</button>
+    <button id="ev-cancel" class="link" type="button">Abbrechen</button>
+  </form>
+</dialog>
+
+<dialog id="im-dialog" aria-labelledby="im-head">
+  <form method="dialog">
+    <h2 id="im-head">Kalenderdatei</h2>
+    <p id="im-text"></p>
+    <label>Erinnern<select id="im-remind"></select></label>
+    <button id="im-save" class="solid" type="button">Übernehmen</button>
+    <button id="im-cancel" class="link" type="button">Abbrechen</button>
+  </form>
+</dialog>
+
 <div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo" type="button">Rückgängig</button></div>
 
 <nav>
   <button type="button" data-view="add" aria-current="page">Eintragen</button>
   <button type="button" data-view="month">Monat</button>
+  <button type="button" data-view="cal">Termine</button>
 </nav>
 <script src="parser.js"></script>
+<script src="termine.js"></script>
 <script src="app.js"></script>
+<script src="kalender.js"></script>
 </body>
 </html>

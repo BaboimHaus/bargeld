@@ -88,59 +88,73 @@ $('amount').addEventListener('keydown', (e) => {
   }
 });
 
-/* ---------- Diktieren ---------- */
+/* ---------- Diktieren (für Ausgaben und Termine) ---------- */
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null;
+let stopVoice = null; // bricht eine laufende Aufnahme ab
 
-function showKeyboardDictation(message) {
-  $('dictate').hidden = false; $('toggle-dictate').hidden = true;
-  if (message) say(message);
-}
-$('toggle-dictate').onclick = () => { showKeyboardDictation(); $('dictate-text').focus(); };
-$('dictate').onsubmit = (e) => {
-  e.preventDefault();
-  const text = $('dictate-text').value.trim();
-  if (text) { $('dictate-text').blur(); handleText(text); }
-};
-
-function listen() {
-  if (rec) return rec.stop();
-  const r = rec = new Recognition();
-  let text = '', failed = null, settle = 0;
-  r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1;
-  const finish = () => {
-    if (rec !== r) return;
-    rec = null; clearTimeout(settle); clearTimeout(watchdog);
-    $('mic').classList.remove('on');
-    if (text) return handleText(text);
-    if (failed === 'silent' || failed === 'not-allowed' || failed === 'service-not-allowed' || failed === 'audio-capture')
-      return showKeyboardDictation('Mikrofon nicht verfügbar – bitte so diktieren:');
-    if (failed === 'network') return showKeyboardDictation('Spracherkennung braucht Internet – oder so:');
-    say('Nichts gehört – nochmal antippen');
+// ids: Elemente der Ansicht; hint: Text beim Zuhören; complete(text): genug verstanden?; settle: Pause bis zum Ende
+function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, complete, onStart, onText }) {
+  let rec = null;
+  const tell = (s, h) => { $(status).textContent = s; $(heard).textContent = h || ''; };
+  const keyboard = (message) => {
+    $(form).hidden = false; $(toggle).hidden = true;
+    if (message) tell(message);
   };
-  // Manche iPhones melden sich in installierten Web-Apps gar nicht zurück
-  const watchdog = setTimeout(() => { failed = failed || 'silent'; r.abort(); finish(); }, 12000);
-  r.onresult = (e) => {
-    text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
-    say('Ich höre zu …', `„${text}“`);
-    clearTimeout(settle);
-    const p = parseExpense(text);
-    if (e.results[e.results.length - 1].isFinal) settle = setTimeout(() => { r.stop(); finish(); }, 150);
-    else if (p.cents && p.category) settle = setTimeout(() => { r.stop(); finish(); }, 1200);
+  $(toggle).onclick = () => { keyboard(); $(input).focus(); };
+  $(form).onsubmit = (e) => {
+    e.preventDefault();
+    const text = $(input).value.trim();
+    if (text) { $(input).blur(); onText(text); }
   };
-  r.onerror = (e) => { failed = e.error; };
-  r.onend = finish;
-  setPending(null); $('amount').value = '';
-  $('mic').classList.add('on');
-  say('Ich höre zu …', 'Betrag und Kategorie');
-  try { r.start(); } catch (e) { failed = 'not-allowed'; finish(); }
+  if (!Recognition) {
+    $(mic).onclick = () => $(input).focus();
+    keyboard('Diktieren');
+    return;
+  }
+  $(mic).onclick = () => {
+    if (rec) return rec.stop();
+    if (stopVoice) stopVoice();
+    const r = rec = new Recognition();
+    let text = '', failed = null, timer = 0;
+    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1;
+    const finish = () => {
+      if (rec !== r) return;
+      rec = null; stopVoice = null; clearTimeout(timer); clearTimeout(watchdog);
+      $(mic).classList.remove('on');
+      if (failed === 'cancel') return tell('Antippen und sprechen');
+      if (text) return onText(text);
+      if (['silent', 'not-allowed', 'service-not-allowed', 'audio-capture'].includes(failed))
+        return keyboard('Mikrofon nicht verfügbar – bitte so diktieren:');
+      if (failed === 'network') return keyboard('Spracherkennung braucht Internet – oder so:');
+      tell('Nichts gehört – nochmal antippen');
+    };
+    stopVoice = () => { failed = 'cancel'; r.abort(); finish(); };
+    // Manche iPhones melden sich in installierten Web-Apps gar nicht zurück
+    const watchdog = setTimeout(() => { failed = failed || 'silent'; r.abort(); finish(); }, 15000);
+    r.onresult = (e) => {
+      text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      tell('Ich höre zu …', `„${text}“`);
+      clearTimeout(timer);
+      const end = () => { r.stop(); finish(); };
+      if (e.results[e.results.length - 1].isFinal) timer = setTimeout(end, 150);
+      else if (complete(text)) timer = setTimeout(end, settle);
+    };
+    r.onerror = (e) => { failed = failed || e.error; };
+    r.onend = finish;
+    onStart();
+    $(mic).classList.add('on');
+    tell('Ich höre zu …', hint);
+    try { r.start(); } catch (e) { failed = 'not-allowed'; finish(); }
+  };
 }
-if (Recognition) $('mic').onclick = listen;
-else {
-  $('mic').onclick = () => $('dictate-text').focus();
-  showKeyboardDictation('Diktieren');
-}
-document.addEventListener('visibilitychange', () => { if (document.hidden && rec) rec.abort(); });
+setupVoice({
+  mic: 'mic', status: 'status', heard: 'heard', form: 'dictate', input: 'dictate-text', toggle: 'toggle-dictate',
+  hint: 'Betrag und Kategorie', settle: 1200,
+  complete: (text) => { const p = parseExpense(text); return p.cents && p.category; },
+  onStart: () => { setPending(null); $('amount').value = ''; },
+  onText: handleText,
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && stopVoice) stopVoice(); });
 
 /* ---------- Hinweis mit Rückgängig ---------- */
 let toastTimer = 0;
@@ -230,13 +244,14 @@ $('export').onclick = async () => {
 };
 
 /* ---------- Navigation und Offline ---------- */
-for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
-  if (rec) rec.abort();
-  const month = b.dataset.view === 'month';
-  $('view-add').hidden = month; $('view-month').hidden = !month;
-  document.querySelectorAll('nav button').forEach((x) => x.removeAttribute('aria-current'));
-  b.setAttribute('aria-current', 'page');
-  if (month) { shown = thisMonth(); renderMonth(); }
+function show(view) {
+  if (stopVoice) stopVoice();
+  for (const v of ['add', 'month', 'cal']) $('view-' + v).hidden = v !== view;
+  document.querySelectorAll('nav button').forEach((x) => (x.dataset.view === view ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
+  if (view === 'month') { shown = thisMonth(); renderMonth(); }
+  if (view === 'cal') openCalendar();
+  if (view === 'add') renderSoon();
   scrollTo(0, 0);
-};
+}
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.view);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
