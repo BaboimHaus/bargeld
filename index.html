@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bargeld</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f4f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121715" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bargeld">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="view-add">
+  <h1 class="sr">Ausgabe eintragen</h1>
+  <section class="voice">
+    <button id="mic" type="button" aria-label="Ausgabe diktieren">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+    </button>
+    <p id="status" role="status">Antippen und sprechen</p>
+    <p id="heard">„Fünfzig Euro Tanken“</p>
+    <form id="dictate" hidden>
+      <label for="dictate-text">Hier tippen, dann Mikrofon der Tastatur</label>
+      <div class="row">
+        <input id="dictate-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Fünfzig Euro Tanken">
+        <button type="submit">Sichern</button>
+      </div>
+    </form>
+    <button id="toggle-dictate" class="link" type="button">Mit der Tastatur diktieren</button>
+  </section>
+  <section class="manual">
+    <div class="amount">
+      <label for="amount">Betrag</label>
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      <span aria-hidden="true">€</span>
+    </div>
+    <div id="cats" class="cats"></div>
+  </section>
+</main>
+
+<main id="view-month" hidden>
+  <header class="month">
+    <button id="prev" type="button" aria-label="Vorheriger Monat">‹</button>
+    <h1 id="month-name"></h1>
+    <button id="next" type="button" aria-label="Nächster Monat">›</button>
+  </header>
+  <p id="total"></p>
+  <div id="bars"></div>
+  <div id="list"></div>
+  <button id="export" class="wide" type="button">Alle Ausgaben als CSV exportieren</button>
+</main>
+
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo" type="button">Rückgängig</button></div>
+
+<nav>
+  <button type="button" data-view="add" aria-current="page">Eintragen</button>
+  <button type="button" data-view="month">Monat</button>
+</nav>
+<script src="parser.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
