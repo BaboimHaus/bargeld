@@ -126,6 +126,7 @@
     /* Erinnerung: "einen Tag vorher", "30 Minuten vorher", "am Vorabend" */
     for (let i = 0; i < t.length; i++) {
       const before = (w) => /^(vorher|davor|vorab|früher)$/.test(w || '');
+      if (/^(selben|gleichen)$/.test(t[i]) && t[i + 1] === 'tag') { res.remind = 'morning'; mark(i, i + 2); }
       if (t[i] === 'vorabend' || (t[i] === 'abend' && before(t[i + 1]))) { res.remind = 'eve'; mark(i, i + (t[i] === 'abend' ? 2 : 1)); }
       const f = { minute: 1, minuten: 1, stunde: 60, stunden: 60, tag: 1440, tage: 1440, woche: 10080, wochen: 10080 }[t[i]];
       if (f && before(t[i + 1])) {
@@ -372,9 +373,17 @@
     const start = ev.time ? toMin(ev.time) : 0, r = ev.remind;
     if (r === 'none' || r === null || r === undefined) return null;
     if (r === 'eve') return start + 360;                                 // Vorabend 18 Uhr
-    if (r === 'morning') return start - 420;                             // am selben Tag 7 Uhr
+    const at = r === 'morning' ? 7 : /^at\d+$/.test(r) ? Number(r.slice(2)) : null;
+    if (at !== null) return ev.time ? Math.max(0, start - at * 60) : -at * 60;  // am selben Tag, volle Stunde
     if (ev.time) return r;
     return r >= 1440 ? r - 1080 : 360;                                   // ganztägig: x Tage vorher, 18 Uhr
+  }
+  // Zeitpunkt der Erinnerung für den nächsten Termin (null = keine)
+  function alarmDate(ev, now = new Date()) {
+    const min = alarmMinutes(ev), day = nextDate(ev, todayStr(now));
+    if (min === null || !day) return null;
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d, 0, (ev.time ? toMin(ev.time) : 0) - min);
   }
   function fold(line) {
     let out = '', len = 0;
@@ -532,5 +541,5 @@
   }
   const shortTitle = (title) => { const w = waste(title); return w && w.place ? `${w.name} ${w.place}` : title; };
 
-  root.Termine = { waste, shortTitle, parseEvent, occurrences, agenda, nextDate, describeRepeat, buildIcs, parseIcs, alarmMinutes, todayStr, toNum, toStr, dow, parts, monthLen, shiftMonth };
+  root.Termine = { waste, shortTitle, parseEvent, occurrences, agenda, nextDate, describeRepeat, buildIcs, parseIcs, alarmMinutes, alarmDate, todayStr, toNum, toStr, dow, parts, monthLen, shiftMonth };
 })(globalThis);

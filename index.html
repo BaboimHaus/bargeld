@@ -106,13 +106,25 @@
     <label>Wiederholen<select id="ev-repeat"></select></label>
     <label id="ev-until-row">Wiederholen bis (leer = immer)<input id="ev-until" type="date"></label>
     <label>Erinnern<select id="ev-remind"></select></label>
+    <p id="ev-when" class="hint" role="status"></p>
     <p id="ev-error" class="error" role="alert" hidden></p>
     <button id="ev-save" class="solid" type="submit">Speichern und erinnern lassen</button>
-    <p class="hint">Öffnet das Teilen-Menü. Dort „Kalender“ wählen: Dein iPhone-Kalender erinnert dich dann, auch wenn diese App zu ist.</p>
+    <p class="hint">Übergibt den Termin an deinen iPhone-Kalender. Der erinnert dich, auch wenn diese App zu ist.</p>
     <button id="ev-save-only" class="link" type="button">Nur hier speichern, ohne Erinnerung</button>
     <button id="ev-skip" class="link danger" type="button">Nur diesen einen Tag streichen</button>
     <button id="ev-delete" class="link danger" type="button">Termin löschen</button>
     <button id="ev-cancel" class="link" type="button">Abbrechen</button>
+  </form>
+</dialog>
+
+<dialog id="ho-dialog" aria-labelledby="ho-head">
+  <form method="dialog">
+    <h2 id="ho-head">Hat es geklappt?</h2>
+    <p id="ho-text"></p>
+    <button id="ho-yes" class="solid" type="button">Ja, steht im iPhone-Kalender</button>
+    <a id="ho-again" class="link button">Nochmal öffnen</a>
+    <button id="ho-share" class="link" type="button">Anderer Weg: Teilen-Menü</button>
+    <button id="ho-later" class="link" type="button">Später</button>
   </form>
 </dialog>
 

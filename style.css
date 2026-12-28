@@ -111,3 +111,7 @@ dialog select { padding-right: 36px; background: var(--bg) url("data:image/svg+x
 .chips { display: flex; flex-wrap: wrap; column-gap: 14px; }
 .chip { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; font-size: 15px; }
 .days h2 { margin-top: 16px; }
+a.button { display: block; width: 100%; text-align: center; text-decoration: none; }
+.big { min-height: 60px; line-height: 60px; font-size: 19px; }
+details { margin-top: 28px; color: var(--muted); }
+summary { padding: 10px 0; }

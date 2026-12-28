@@ -1,6 +1,6 @@
 'use strict';
 const EV_KEY = 'bargeld.termine.v1';
-const { waste, shortTitle, parseEvent, agenda, nextDate, describeRepeat, buildIcs, parseIcs, todayStr, toNum, toStr } = Termine;
+const { waste, shortTitle, parseEvent, agenda, nextDate, describeRepeat, buildIcs, parseIcs, alarmDate, todayStr, toNum, toStr } = Termine;
 
 /* ---------- Speicher (nur auf diesem Gerät) ---------- */
 let events = [];
@@ -32,23 +32,56 @@ function shortDay(s) {
 /* ---------- Übergabe an den iPhone-Kalender ---------- */
 const waiting = () => events.filter((e) => !e.sent && e.remind !== 'none' && nextDate(e));
 
-async function handOver(list) {
-  const file = new File([buildIcs(list)], 'termine.ics', { type: 'text/calendar' });
-  let done = false;
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); done = true; } catch (e) {
-      if (e.name === 'AbortError') { toast('Noch nicht im iPhone-Kalender – unter Termine nachholen'); return; }
-    }
-  }
-  if (!done) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file); a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  }
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let handing = [];
+
+function markSent(list) {
   const ids = new Set(list.map((e) => e.id));
   storeEvents(events.map((e) => (ids.has(e.id) ? { ...e, sent: true } : e)));
   renderCalendar();
+}
+
+// Nur Safari zeigt das Fenster „Zum Kalender hinzufügen“. Die Termine stehen hinter dem # und
+// gehen deshalb an keinen Server.
+function safariLink(ics) {
+  const bytes = new TextEncoder().encode(ics);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const url = new URL('termin.html', location.href);
+  url.search = ''; url.hash = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return navigator.standalone ? url.href.replace(/^https:/, 'x-safari-https:') : url.href;
+}
+
+function handOver(list) {
+  const ics = buildIcs(list);
+  if (!isIOS) return shareFile(list);
+  handing = list;
+  const link = ics.length < 30000 ? safariLink(ics) : null;       // sehr viele Termine: lieber als Datei
+  $('ho-again').hidden = !link;
+  if (link) $('ho-again').href = link; else $('ho-again').removeAttribute('href');
+  $('ho-head').textContent = link ? 'Hat es geklappt?' : 'Viele Termine auf einmal';
+  $('ho-text').textContent = link
+    ? `${list.length === 1 ? `„${list[0].title}“ öffnet` : `${list.length} Termine öffnen`} sich in Safari. Dort auf den grünen Knopf tippen und hinzufügen. Danach hierher zurückkommen.`
+    : `Bei ${list.length} Terminen geht es über das Teilen-Menü: „In Dateien sichern“ wählen, dann die Datei in der App „Dateien“ antippen.`;
+  $('ho-dialog').showModal();
+  if (link) $('ho-again').click();
+}
+$('ho-yes').onclick = () => { $('ho-dialog').close(); markSent(handing); toast('Erinnerung ist eingerichtet'); };
+$('ho-later').onclick = () => $('ho-dialog').close();
+$('ho-share').onclick = () => shareFile(handing);
+
+async function shareFile(list) {
+  const file = new File([buildIcs(list)], 'termine.ics', { type: 'text/calendar' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); if (!isIOS) markSent(list); return; } catch (e) {
+      if (e.name === 'AbortError') { if (!isIOS) toast('Noch nicht im Kalender – unter Termine nachholen'); return; }
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  if (!isIOS) markSent(list);
 }
 $('handover-btn').onclick = () => handOver(waiting());
 
@@ -159,18 +192,22 @@ $('soon').onclick = () => show('cal');
 const REPEATS = [['', 'Nie', null], ['day1', 'Täglich', ['day', 1]], ['week1', 'Jede Woche', ['week', 1]], ['week2', 'Alle 2 Wochen', ['week', 2]],
   ['week3', 'Alle 3 Wochen', ['week', 3]], ['week4', 'Alle 4 Wochen', ['week', 4]], ['month1', 'Jeden Monat', ['month', 1]], ['year1', 'Jedes Jahr', ['year', 1]]];
 const TIMED = [['none', 'Nicht erinnern'], ['0', 'Zum Beginn'], ['15', '15 Minuten vorher'], ['30', '30 Minuten vorher'], ['60', '1 Stunde vorher'],
-  ['120', '2 Stunden vorher'], ['1440', '1 Tag vorher'], ['eve', 'Am Vorabend um 18 Uhr']];
-const ALLDAY = [['none', 'Nicht erinnern'], ['eve', 'Am Vorabend um 18 Uhr'], ['morning', 'Am selben Tag um 7 Uhr'], ['2880', '2 Tage vorher um 18 Uhr'], ['10080', '1 Woche vorher um 18 Uhr']];
+  ['120', '2 Stunden vorher'], ['morning', 'Am selben Tag um 7 Uhr'], ['at9', 'Am selben Tag um 9 Uhr'], ['at12', 'Am selben Tag um 12 Uhr'],
+  ['1440', '1 Tag vorher'], ['eve', 'Am Vorabend um 18 Uhr']];
+const ALLDAY = [['none', 'Nicht erinnern'], ['eve', 'Am Vorabend um 18 Uhr'], ['morning', 'Am selben Tag um 7 Uhr'], ['at9', 'Am selben Tag um 9 Uhr'],
+  ['at12', 'Am selben Tag um 12 Uhr'], ['at17', 'Am selben Tag um 17 Uhr'], ['2880', '2 Tage vorher um 18 Uhr'], ['10080', '1 Woche vorher um 18 Uhr']];
 const fill = (select, list, value) => {
   select.replaceChildren(...list.map(([v, text]) => new Option(text, v)));
   select.value = value;
 };
 const readRemind = (v) => (/^\d+$/.test(v) ? Number(v) : v);
 function fillRemind(allDay, value) {
-  const list = (allDay ? ALLDAY : TIMED).slice();
+  // Bei Uhrzeit-Terminen nur Erinnerungen anbieten, die vor dem Beginn liegen
+  const start = $('ev-time').value, hour = { morning: '07:00', at9: '09:00', at12: '12:00' };
+  const list = allDay ? ALLDAY.slice() : TIMED.filter(([k]) => !hour[k] || hour[k] < start);
   let v = String(value);
   if (allDay && /^\d+$/.test(v)) v = Number(v) <= 1440 ? 'eve' : v;
-  if (!allDay && v === 'morning') v = '60';
+  if (!allDay && (v === 'at17' || (hour[v] && hour[v] >= start))) v = '60';
   if (!list.some(([k]) => k === v)) {
     const n = Number(v), many = (x, one, more) => `${x} ${x === 1 ? one : more} vorher`;
     list.push([v, n % 1440 === 0 ? many(n / 1440, 'Tag', 'Tage') + (allDay ? ' um 18 Uhr' : '') : n % 60 === 0 ? many(n / 60, 'Stunde', 'Stunden') : many(n, 'Minute', 'Minuten')]);
@@ -178,7 +215,21 @@ function fillRemind(allDay, value) {
   fill($('ev-remind'), list, v);
 }
 
-let hadTime = false;
+// Erste Erinnerung, die noch nicht vorbei ist (morgen früh statt gestern Abend)
+function defaultRemind(ev) {
+  const now = new Date(), list = ev.time ? [60, 30, 15, 0] : ['eve', 'morning', 'at9', 'at12', 'at17'];
+  if (!ev.date || ev.repeat) return list[0];
+  return list.find((r) => alarmDate({ ...ev, remind: r }, now) > now) ?? 'none';
+}
+const formTimes = () => ({ date: $('ev-date').value, time: $('ev-time').value || null, span: 1, skip: [], repeat: $('ev-repeat').value ? { freq: 'day', interval: 1 } : null, remind: readRemind($('ev-remind').value) });
+const alarmPassed = (ev) => !ev.repeat && ev.remind !== 'none' && ev.date && alarmDate(ev) !== null && alarmDate(ev) <= new Date();
+function showWhen() {
+  const ev = formTimes(), d = ev.date && !ev.repeat ? alarmDate(ev) : null, late = alarmPassed(ev);
+  $('ev-when').textContent = !d ? '' : late ? 'Dieser Zeitpunkt ist schon vorbei. Bitte wähle eine spätere Erinnerung.'
+    : `Erinnert dich am ${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.`;
+  $('ev-when').className = late ? 'error' : 'hint';
+}
+let remindTouched = false;
 let editing = null; // { ev (vorhanden) | null, start, custom }
 
 function openForm(ev, { isNew = false, start = null, note = '' } = {}) {
@@ -192,10 +243,11 @@ function openForm(ev, { isNew = false, start = null, note = '' } = {}) {
   $('ev-date').value = ev.date || '';
   $('ev-time').value = ev.time || '';
   $('ev-end').value = ev.end || '';
-  hadTime = !!ev.time;
   fill($('ev-repeat'), list, key);
   $('ev-until').value = (r && r.until) || '';
-  fillRemind(!ev.time, ev.remind === null || ev.remind === undefined ? (ev.time ? 60 : 'eve') : ev.remind);
+  remindTouched = !(ev.remind === null || ev.remind === undefined);
+  fillRemind(!ev.time, remindTouched ? ev.remind : defaultRemind(ev));
+  showWhen();
   $('ev-until-row').hidden = !r;
   if (!isNew && ev.sent) note = 'Dieser Termin wurde schon an den iPhone-Kalender übergeben. Änderst oder löschst du ihn hier, lösche den alten bitte auch dort.';
   $('ev-note').textContent = note; $('ev-note').hidden = !note;
@@ -207,13 +259,14 @@ function openForm(ev, { isNew = false, start = null, note = '' } = {}) {
   $('ev-dialog').showModal();
   $('ev-dialog').scrollTop = 0;
 }
-$('ev-repeat').onchange = () => { $('ev-until-row').hidden = !$('ev-repeat').value; };
-$('ev-time').onchange = () => {
-  const has = !!$('ev-time').value;
-  if (has !== hadTime) fillRemind(!has, $('ev-remind').value === 'none' ? 'none' : has ? 60 : 'eve');
-  hadTime = has;
+const refreshRemind = () => {
+  const ev = formTimes();
+  fillRemind(!ev.time, remindTouched ? ev.remind : defaultRemind(ev));
+  showWhen();
 };
-
+$('ev-repeat').onchange = () => { $('ev-until-row').hidden = !$('ev-repeat').value; refreshRemind(); };
+$('ev-remind').onchange = () => { remindTouched = true; showWhen(); };
+$('ev-date').onchange = $('ev-time').onchange = refreshRemind;
 function readForm() {
   const fail = (t) => { $('ev-error').textContent = t; $('ev-error').hidden = false; return null; };
   const title = $('ev-title').value.trim(), date = $('ev-date').value, time = $('ev-time').value || null;
@@ -245,6 +298,10 @@ function saveForm(share) {
   if (!share) ev.remind = 'none';
   if (!nextDate(ev)) {
     $('ev-error').textContent = 'Dieser Termin liegt in der Vergangenheit. Bitte prüf den Tag.'; $('ev-error').hidden = false;
+    return;
+  }
+  if (alarmPassed(ev)) {
+    $('ev-error').textContent = 'Die gewählte Erinnerung liegt schon in der Vergangenheit. Bitte wähle eine spätere.'; $('ev-error').hidden = false;
     return;
   }
   if (!storeEvents([...events.filter((e) => e.id !== ev.id), ev])) { $('ev-error').textContent = FULL; $('ev-error').hidden = false; return; }
