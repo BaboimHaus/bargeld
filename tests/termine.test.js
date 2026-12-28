@@ -71,6 +71,10 @@ eq('Hin und zurück', back.events.map((e) => [e.title, e.date, e.time, T.occurre
 eq('Alarm in Datei', ics.match(/TRIGGER:.*/g).map((s) => s.trim()), ['TRIGGER:-PT360M', 'TRIGGER:-PT60M', 'TRIGGER:-PT1770M']);
 eq('Ende nach Mitternacht', /DTEND:20270130T003000/.test(ics), true);
 eq('Zeilenlänge', ics.split('\r\n').every((l) => unescape(encodeURIComponent(l)).length <= 75), true);
+eq('Am selben Tag', [{ remind: 'at9' }, { time: '14:30', remind: 'at9' }, { time: '14:30', remind: 'morning' }, { time: '06:00', remind: 'morning' }].map((o) => T.alarmMinutes(ev({ date: '2027-01-01', ...o }))), [-540, 330, 450, 0]);
+const at = (o) => { const d = T.alarmDate(ev(o), now); return d && [d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]; };
+eq('Erinnerungszeitpunkt', [at({ date: '2026-12-29' }), at({ date: '2026-12-29', remind: 'at9' }), at({ date: '2026-12-29', time: '14:30', remind: 60 }), at({ date: '2026-12-29', remind: 'none' })], [[12, 28, 18, 0], [12, 29, 9, 0], [12, 29, 13, 30], null]);
+say('Morgen Paket abholen am selben Tag erinnern', 'Paket abholen', '2026-12-29', null, null, { remind: 'morning' });
 eq('Müllarten', ['Restmüll in Musterweg, Musterstadt', 'Mobile Schadstoffsammlung (Giftmobil) in Musterstadt', 'Papierabfall in Bad Muster', 'Verpackungstonne Musterdorf', 'Biotonne', 'Tank reinigen', 'Restmüll rausstellen'].map((x) => { const w = T.waste(x); return w && [w.kind, w.place, T.shortTitle(x)]; }),
   [['rest', 'Musterstadt', 'Restmüll Musterstadt'], ['gift', 'Musterstadt', 'Giftmobil Musterstadt'], ['papier', 'Bad Muster', 'Altpapier Bad Muster'], ['gelb', 'Musterdorf', 'Verpackungstonne Musterdorf'], ['bio', '', 'Biotonne'], null, ['rest', '', 'Restmüll rausstellen']]);
 // Der gekürzte Titel muss wieder genauso erkannt werden
