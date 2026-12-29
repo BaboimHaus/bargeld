@@ -29,6 +29,14 @@ plan('gestern 20 Euro Döner und 50 Euro Tanken', ['expense', 'gestern 20 Euro D
 plan('3 Euro und 5 Cent Sonstiges', ['expense', '3 Euro und 5 Cent Sonstiges', '2026-12-30']);
 plan('Sport montags und donnerstags um 18 Uhr', ['event', 'Sport montags und donnerstags um 18 Uhr']);
 plan('Morgen Zahnarzt und Friseur', ['event', 'Morgen Zahnarzt und Friseur']);
+plan('Klempner anrufen und dann muss ich auch noch Müllsäcke kaufen', ['todo', 'Klempner anrufen'], ['todo', 'ich muss auch noch Müllsäcke kaufen']);
+plan('Weilheim Betten beziehen und außerdem ist mir aufgefallen dass die Lampe im Flur kaputt ist', ['weilheim', 'Betten beziehen'], ['weilheim', 'mir ist aufgefallen dass die Lampe im Flur kaputt ist']);
+plan('Klempner anrufen und dann ist die Lampe im Flur kaputt', ['todo', 'Klempner anrufen'], ['todo', 'die Lampe im Flur kaputt']);
+plan('50 Euro Tanken und dann habe ich morgen um 10 Uhr Zahnarzt', ['expense', '50 Euro Tanken', '2026-12-30'], ['event', 'ich habe morgen um 10 Uhr Zahnarzt']);
+plan('Klempner anrufen und dann kommt am Freitag um 9 Uhr der Maler', ['todo', 'Klempner anrufen'], ['event', 'am Freitag um 9 Uhr der Maler']);
+plan('Klempner anrufen. Wann kommt der Klempner?', ['todo', 'Klempner anrufen'], ['ask', 'Wann kommt der Klempner']);
+plan('Klempner anrufen. Habe ich morgen Termine?', ['todo', 'Klempner anrufen'], ['ask', 'Habe ich morgen Termine']);
+plan('Klempner anrufen. Muss ich morgen arbeiten?', ['todo', 'Klempner anrufen'], ['ask', 'Muss ich morgen arbeiten']);
 plan('Morgen Kino und essen gehen', ['event', 'Morgen Kino und essen gehen']);
 plan('Am Freitag um 10 Uhr Zahnarzt und dann um 14 Uhr Friseur', ['event', 'Am Freitag um 10 Uhr Zahnarzt'], ['event', 'um 14 Uhr Friseur', '2027-01-01']);
 plan('Weilheim Bettwäsche waschen und dann Heizung prüfen und außerdem 30 Euro Lebensmittel', ['weilheim', 'Bettwäsche waschen'], ['weilheim', 'Heizung prüfen'], ['expense', '30 Euro Lebensmittel', '2026-12-30']);
