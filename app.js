@@ -97,41 +97,65 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onS
     keyboard('Diktieren');
     return;
   }
-  $(mic).onclick = () => {
-    if (rec) return rec.stop();
-    if (stopVoice) stopVoice();
-    const r = rec = new Recognition();
-    let text = '', failed = null, timer = 0;
-    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = true;
+  let ending = null, since = 0, misses = 0; // ending: alte Aufnahme, die das iPhone noch nicht freigegeben hat
+  function listen(retry) {
+    const r = rec = new Recognition(), began = Date.now();
+    let text = '', failed = null, timer = 0, watchdog = 0;
+    // Kein continuous: damit liefern manche iPhones gar keinen Text
+    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1;
     const finish = () => {
       if (rec !== r) return;
       rec = null; stopVoice = null; clearTimeout(timer); clearTimeout(watchdog);
+      const took = Date.now() - began;
+      // sofort wieder zu, ohne dass jemand sprechen konnte: einmal von selbst neu versuchen
+      if (!text && !retry && took < 1500 && [null, 'aborted', 'no-speech', 'audio-capture'].includes(failed)) return begin(true);
       $(mic).classList.remove('on');
       if (failed === 'cancel') return tell('Was gibt’s?');
-      if (text) return onText(text);
+      if (text) { misses = 0; return onText(text); }
       if (['silent', 'not-allowed', 'service-not-allowed', 'audio-capture'].includes(failed))
         return keyboard('Mikrofon nicht verfügbar – bitte so diktieren:');
       if (failed === 'network') return keyboard('Spracherkennung braucht Internet – oder so:');
-      tell('Nichts gehört – nochmal antippen');
+      const why = `(${failed || 'ohne Meldung'}, ${(took / 1000).toFixed(1).replace('.', ',')} s)`;
+      if (++misses > 1) { keyboard(); return tell('Wieder nichts gehört', `Tippe unten ins Feld und nimm das Mikrofon der Tastatur. ${why}`); }
+      tell('Nichts gehört – nochmal antippen', why);
     };
     stopVoice = () => { failed = 'cancel'; r.abort(); finish(); };
     // Manche iPhones melden sich in installierten Web-Apps gar nicht zurück
     const silent = () => { failed = failed || 'silent'; r.abort(); finish(); };
-    let watchdog = setTimeout(silent, 15000);
+    watchdog = setTimeout(silent, 15000);
     r.onresult = (e) => {
-      text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim() || text;
+      if (rec !== r || !text) return;
       tell('Ich höre zu …', `„${text}“`);
-      clearTimeout(timer);
-      const end = () => { r.stop(); finish(); };
-      clearTimeout(watchdog); watchdog = setTimeout(silent, 15000);
-      timer = setTimeout(end, settle(text));
+      clearTimeout(timer); clearTimeout(watchdog);
+      watchdog = setTimeout(silent, 15000);
+      timer = setTimeout(() => { r.stop(); finish(); }, settle(text));
     };
     r.onerror = (e) => { failed = failed || e.error; };
-    r.onend = finish;
+    r.onend = () => { if (ending === r) ending = null; finish(); };
+    ending = r;
+    try { r.start(); } catch (e) { ending = null; failed = 'not-allowed'; finish(); }
+  }
+  // Erst starten, wenn die vorige Aufnahme zu ist (höchstens 1 s warten)
+  function begin(retry) {
+    let waited = 0, off = false;
+    stopVoice = () => { off = true; stopVoice = null; rec = null; $(mic).classList.remove('on'); tell('Was gibt’s?'); };
+    rec = { stop: () => stopVoice() };
+    const go = () => {
+      if (off) return;
+      if (ending && waited < 1000) { waited += 100; setTimeout(go, 100); return; }
+      listen(retry);
+    };
+    if (retry) setTimeout(go, 300); else go();
+  }
+  $(mic).onclick = () => {
+    if (rec) return Date.now() - since > 700 ? rec.stop() : undefined; // versehentlicher Doppeltipp
+    if (stopVoice) stopVoice();
+    since = Date.now();
     onStart();
     $(mic).classList.add('on');
     tell('Ich höre zu …', hint);
-    try { r.start(); } catch (e) { failed = 'not-allowed'; finish(); }
+    begin(false);
   };
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && stopVoice) stopVoice(); });
