@@ -75,8 +75,10 @@ $('amount').addEventListener('keydown', (e) => {
 });
 
 /* ---------- Diktieren ---------- */
-const APP_VERSION = 12; // gleich wie VERSION in sw.js
+const APP_VERSION = 13; // gleich wie VERSION in sw.js
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let micOpen = null; // Aufnahme, die das iPhone noch nicht beendet hat
 let stopVoice = null; // bricht eine laufende Aufnahme ab
 
 // settle(text): wie lange nach dem letzten Wort gewartet wird; nochmal antippen beendet sofort
@@ -111,12 +113,13 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onS
     keyboard('Diktieren');
     return;
   }
-  let ending = null, since = 0; // ending: alte Aufnahme, die das iPhone noch nicht freigegeben hat
+  // iOS 27 (WebKit 321436): Nach der ersten Aufnahme sind alle weiteren taub. Es hilft nur beides zusammen:
+  // vor jeder Aufnahme kurz etwas vorsprechen UND die Aufnahme nie mit stop()/abort() beenden, sondern auslaufen lassen.
+  let since = 0;
   function listen(retry) {
     const r = rec = new Recognition(), began = Date.now();
     let text = '', failed = null, timer = 0, watchdog = 0;
-    // Kein continuous: damit liefern manche iPhones gar keinen Text
-    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1;
+    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1; // kein continuous, sonst endet sie nicht von selbst
     const finish = () => {
       if (rec !== r) return;
       rec = null; stopVoice = null; clearTimeout(timer); clearTimeout(watchdog);
@@ -131,45 +134,58 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onS
       if (++misses > 1 || ['silent', 'not-allowed', 'service-not-allowed', 'audio-capture'].includes(failed)) return useKeyboard(why);
       tell('Nichts gehört – nochmal antippen', why);
     };
-    stopVoice = () => { failed = 'cancel'; r.abort(); finish(); };
-    const silent = () => { failed = failed || 'silent'; r.abort(); finish(); };
-    watchdog = setTimeout(silent, 8000);
-    // Von Hand beendet: kommt darauf keine Antwort, hängt die Aufnahme
-    r.byHand = () => { r.stop(); if (text) finish(); else { clearTimeout(watchdog); watchdog = setTimeout(silent, 800); } };
+    stopVoice = () => { failed = 'cancel'; finish(); };
+    r.byHand = () => { if (!text) failed = 'cancel'; finish(); };
+    watchdog = setTimeout(() => { failed = failed || 'silent'; finish(); }, 10000);
     r.onresult = (e) => {
+      if (rec !== r) return; // schon ausgewertet, läuft nur noch aus
       text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim() || text;
-      if (rec !== r || !text) return;
+      if (!text) return;
       tell('Ich höre zu …', `„${text}“`);
       clearTimeout(timer); clearTimeout(watchdog);
-      watchdog = setTimeout(silent, 15000);
-      timer = setTimeout(() => { r.stop(); finish(); }, settle(text));
+      // Normal endet die Aufnahme nach einer Sprechpause selbst; sonst hier auswerten und sie auslaufen lassen
+      timer = setTimeout(finish, settle(text) + 1200);
     };
     r.onerror = (e) => { failed = failed || e.error; };
-    r.onend = () => { if (ending === r) ending = null; finish(); };
-    ending = r;
-    try { r.start(); } catch (e) { ending = null; failed = 'not-allowed'; finish(); }
+    const release = setTimeout(() => { if (micOpen === r) r.abort(); }, 60000); // Notbremse: Mikrofon nie ewig offen
+    r.onend = () => { clearTimeout(release); if (micOpen === r) micOpen = null; finish(); };
+    micOpen = r;
+    tell('Jetzt sprechen', hint);
+    try { r.start(); } catch (e) { micOpen = null; clearTimeout(release); failed = 'not-allowed'; finish(); }
   }
-  // Erst starten, wenn die vorige Aufnahme zu ist (höchstens 1 s warten)
+  // Donna meldet sich kurz; danach (oder spätestens nach 3 s) geht die Aufnahme los
+  function speakFirst(done) {
+    const synth = window.speechSynthesis;
+    if (!IOS || !synth) return done();
+    let over = false;
+    const next = () => { if (!over) { over = true; clearTimeout(late); done(); } };
+    const late = setTimeout(() => { synth.cancel(); next(); }, 3000);
+    const u = speakFirst.u = new SpeechSynthesisUtterance('Ja, ich höre zu.'); // festhalten, sonst fehlt manchmal das Ende
+    u.lang = 'de-DE'; u.rate = 1.1; u.onend = next; u.onerror = next;
+    synth.cancel(); synth.speak(u);
+  }
   function begin(retry) {
     let waited = 0, off = false;
+    const me = rec = { byHand: () => stopVoice() };
     stopVoice = () => { off = true; stopVoice = null; rec = null; $(mic).classList.remove('on'); tell('Was gibt’s?'); };
-    rec = { byHand: () => stopVoice() };
     const go = () => {
       if (off) return;
-      if (ending && waited < 1000) { waited += 100; setTimeout(go, 100); return; }
-      if (ending) { ending.abort(); ending = null; }
-      listen(retry);
+      // Die vorige Aufnahme muss erst von selbst zu Ende sein
+      if (micOpen) {
+        if (waited >= 10000) { stopVoice(); return useKeyboard('(vorige Aufnahme noch offen)'); }
+        waited += 100; setTimeout(go, 100); return;
+      }
+      speakFirst(() => { if (!off && rec === me) listen(retry); });
     };
-    if (retry) setTimeout(go, 300); else go();
+    go();
   }
   $(mic).onclick = () => {
     if (rec) return Date.now() - since > 700 ? rec.byHand() : undefined; // versehentlicher Doppeltipp
     if (stuck) { $(input).focus(); return tell('Jetzt das Mikrofon der Tastatur', 'Sprechen, dann auf „Los“ tippen'); }
-    if (stopVoice) stopVoice();
     since = Date.now();
     onStart();
     $(mic).classList.add('on');
-    tell('Ich höre zu …', hint);
+    tell('Moment …');
     begin(false);
   };
 }
@@ -285,8 +301,8 @@ if ('serviceWorker' in navigator) {
   // Neue Version sofort zeigen, aber nie mitten im Sprechen, Tippen oder Bearbeiten
   const swap = () => {
     if (!fresh) return;
-    const busy = stopVoice || !$('reply').hidden || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || $('dictate-text').value;
-    if (document.hidden || !busy) { fresh = false; location.reload(); } else setTimeout(swap, 3000);
+    const busy = stopVoice || micOpen || !$('reply').hidden || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || $('dictate-text').value;
+    if ((document.hidden && !micOpen) || !busy) { fresh = false; location.reload(); } else setTimeout(swap, 3000);
   };
   sw.addEventListener('controllerchange', () => { if (hadOld) { fresh = true; swap(); } });
   sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {

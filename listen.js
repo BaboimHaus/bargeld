@@ -37,6 +37,8 @@
     return s.replace(/^(?:ich|wir|man|jemand)\s+(.+)$/i, (x, rest) => rest.replace(/([a-zäöüß]{3,}[^\s,]*e)(?=\s+und\s|,|$)/g, (w) => (/^[a-zäöüß]+$/.test(w) && !/^(eine|meine|keine|neue|alte|diese|seine|ihre|unsere|heute|gerne|bitte)$/.test(w) ? w + 'n' : w)));
   }
   function lead(s) {
+    s = s.replace(/(^|\s)(?:mal wieder|wieder mal|wieder einmal|demnächst|bei gelegenheit|irgendwann(?: mal)?)(?=\s)/gi, '$1')
+      .replace(new RegExp(`(?:,? da)? ${MODAL} (?:ich|wir|man) (?:mal |noch |dringend )*(?:was|etwas) (?:machen|tun|unternehmen)$`, 'i'), '').replace(/\s+/g, ' ').trim();
     for (let again = true, sub = false; again;) {
       again = false;
       if (sub) { s = toInfinitive(s); sub = false; }
@@ -62,7 +64,7 @@
     if (/.{2}t$/.test(word)) { const stem = word.slice(0, -1).replace(/([dt])e$/, '$1'); return stem + (/[^i](el|er)$/.test(stem) ? 'n' : 'en'); }
     return null;
   }
-  const LOOK = '(?:(?:nach|über)?(?:schauen|gucken|sehen|prüfen)|kontrollieren|checken|testen|schaue?|gucke?|prüfe?)';
+  const LOOK = '(?:(?:nach|über)?(?:schauen|gucken|sehen|prüfen)|an(?:schauen|sehen|gucken)|kontrollieren|checken|testen|schaue?|gucke?|prüfe?)';
   const WORKS = '(?:geht|gehen|läuft|laufen|funktioniert|funktionieren|tut|klappt|brennt|brennen|leuchtet|leuchten|angeht|passt|(?:in ordnung|okay|ok|heil|ganz|an|repariert|kaputt|defekt|dicht) (?:ist|sind))';
   const small = (s) => s.replace(/^(In|Im|Bei|Beim|Auf|Am|An|Für|Mit|Zu|Zum|Zur|Vor|Nach|Der|Die|Das|Den|Dem)\b/, (w) => w.toLowerCase());
   function rephrase(s) {
@@ -71,12 +73,21 @@
     const lastToBase = (t) => t.replace(/[a-zäöüß]+$/, (w) => baseForm(w) || w);
     // schauen, ob …
     if (is(`^(?:(.*?)\\s)?${LOOK}(?=[\\s,])(.*?),? ob (.+)$`)) {
-      const where = small(`${m[1] || ''} ${m[2]}`.replace(/,/g, '').trim()), rest = m[3];
+      const first = /^(.+(?:en|ern|eln)),? und$/i.exec(m[1] || '');
+      if (first) return `${first[1]} (${rephrase(`schauen ob ${m[3]}`)})`;
+      const before = `${m[1] || ''} ${m[2]}`.replace(/,/g, '').trim(), rest = m[3];
+      // "das Saunalicht prüfen, ob das Licht in der Sauna funktioniert": der Gegenstand ist schon genannt
+      const thing = /^(?:(?:in|im|bei|auf|an|am) .+? )?(?:nach )?(?:den|die|das|dem|der|meine?n?|unsere?n?) ([a-zäöüß]+ )?\p{Lu}/u.test(before) || /^\p{Lu}(?!n |m |ei |uf )/u.test(before);
+      if (thing) return `${before.replace(/^nach (?:den|dem|der) /i, '')} kontrollieren`;
+      const where = small(before);
       const at = (what) => `${what}${where ? ` ${where}` : ''}`;
       let x = /^(.*?)\s*\b(?:genug|genügend) (.+?)(?: (?:da|vorhanden|übrig))?(?: (?:ist|sind|haben|gibt))?$/i.exec(rest);
       if (x) return `${at(`Vorrat ${x[2]}${x[1] && !/^(?:wir|es|ich)$/i.test(x[1]) ? ` ${x[1].replace(/^(?:wir|es|ich) /i, '')}` : ''}`)} prüfen`;
       x = new RegExp(`^(.+?)(?: (?:wieder|noch|richtig|immer|auch|überhaupt|gescheit|gut|nicht|mehr))* ${WORKS}(?: wieder)?$`, 'i').exec(rest);
       if (x) return `${at(x[1])} kontrollieren`;
+      // "ob das Licht funktioniert in der Sauna"
+      x = new RegExp(`^(.+?)(?: (?:wieder|noch|richtig|auch|überhaupt|gut))* ${WORKS}(?: (?:wieder|noch|richtig|auch|gut))* ((?:in|im|am|an|auf|bei|beim|vom|von) .+)$`, 'i').exec(rest);
+      if (x) return `${at(`${x[1]} ${x[2]}`)} kontrollieren`;
       return `Prüfen${where ? ` ${where}` : ''}: ${rest.replace(/^(?:es|der|die|das) /i, '').replace(/ (?:ist|sind|wurde|wurden)$/i, '')}`;
     }
     if (is(`^nach (?:der|dem|den) (.+?) (?:schauen|gucken|sehen)$`)) return `${m[1]} kontrollieren`;
@@ -88,6 +99,10 @@
     if (is(`^(?:(?:mich|uns|mir) )?(?:herausfinden|rausfinden|klären|erfahren|nachfragen|erkundigen|nachschauen|nachsehen|schauen|gucken|überlegen),? ((?:wann|wo|wie|wer|was|welche[rsnm]?|warum) .+)$`)) return `${/überlegen/i.test(s) ? 'Überlegen' : 'Klären'}: ${m[1].replace(/ (?:ist|sind)$/i, '').replace(/^(wie viele? \S+|was|wann|wie|wo) (?:ich|wir|man) /i, '$1 ').replace(/^(wie viele? \S+) haben$/i, '$1')}`;
     // Bescheid geben, dass …
     if (is('^(.+?) (bescheid (?:geben|sagen)|sagen|ausrichten|mitteilen|schreiben),? dass (.+)$')) return `${m[1].replace(/^(?:dem|der|den)\s/i, '')} ${m[2].replace(/^b/, 'B')}: ${m[3].replace(/^(.+) (wieder|nicht|nicht mehr|noch) (\S+t)$/i, '$1 $3 $2').replace(/ (?:ist|sind)$/i, '')}`;
+    // Oma anrufen und fragen, ob … / anrufen, dass er …
+    if (is('^(.+? anrufen),? und (?:sie |ihn |mal )*(?:fragen|nachfragen),? (.+)$')) return /^wie es (?:ihr|ihm|ihnen|denen)(?: so)? geht$/i.test(m[2]) ? m[1] : `${m[1]} (${m[2].replace(/ (?:ist|sind)$/i, '')})`;
+    if (is('^(.+? (?:anrufen|bitten|fragen)),? (?:dass|ob) (?:er|sie|jemand) nach (?:der|dem|den) (.+?) (?:schaut|schauen|guckt|sieht)$')) return `${m[1]} (${m[2]} kontrollieren)`;
+    if (is('^(.+? (?:anrufen|bitten)),? dass (?:er|sie|jemand) (?:uns |mir )?(.+)$')) return `${m[1]} (${lastToBase(m[2]).replace(/^(?:das|die|den) /i, '')})`;
     // …, damit er das Licht repariert
     if (is('^(.+?),? damit (?:er|sie|es|die|der|wir|ich|man) (.+)$')) return `${m[1]} (${lastToBase(m[2]).replace(/^(?:das|die|den|mir|uns) /i, '')})`;
     if (is('^(.+? fragen),? ob (?:sie|er|es) (.+) brauch(?:t|en)$')) return `${m[1]}: ${m[2]} nötig?`;
@@ -99,10 +114,12 @@
       if (verb) return `${m[1] || [m[2], m[3]].filter(Boolean).join(' ')} ${verb}`;
     }
     // geht nicht mehr
+    if (is('^(.+?) (?:geht|gehen|funktioniert|läuft) nicht(?: mehr)?,? (\\S+(?:en|ern|eln))$')) return `${m[1]} ${m[2]}`;
+    if (is('^(.+?) nicht (?:mehr )?(?:richtig )?(geht|gehen|funktioniert|läuft)$')) return `${m[1]} ${m[2]} nicht`;
     if (is('^(?:geht|gehen|funktioniert|funktionieren|läuft|laufen) (.+?) nicht(?: mehr)?(?: richtig)?$')) return `${m[1]} geht nicht`;
     if (is('^(.+?) (?:geht|funktioniert|läuft) nicht(?: mehr)?(?: richtig)?$')) return `${m[1]} geht nicht`;
     if (is('^(?:geht|gehen|funktioniert|läuft|klemmt|tropft|fehlt|fehlen) (.+)$')) return `${m[1]} ${s.split(' ')[0].toLowerCase()}`;
-    return s.replace(/^wieder (?=(?:zum|zur|in|nach) )/i, '');
+    return s.replace(/^(?:wieder|mir|uns) (?=\S+ )/i, '');
   }
   const NEED = /(?:^|\s)(?:brauche?|brauchen|bräuchten?)\s/i;
   const needs = (t) => NEED.test(t) && !/\b(?:ob|dass|wenn|damit|nicht|kein\S*)\b/i.test(t);
@@ -191,10 +208,14 @@
   // -> { list, text } | null: "To-Do Klempner anrufen", "Weilheim Bettwäsche waschen", "Setz Milch auf die To-Do-Liste"
   const TODO = "(?:to[- ]?do(?:['’]?s)?(?:[- ]?liste)?|aufgaben?(?:liste)?)", HOME = '(?:weilheim(?:[- ]?liste)?)';
   // "Schreib mir auf, dass ich Batterien kaufen muss" -> "ich muss Batterien kaufen"
+  // So versteht das iPhone "Weilheim" manchmal
+  const HEARD = '(?:weiland|weinheim|weilhaim|weilham|weil heim|weiler heim|weihheim|weidheim|weiheim|heilheim|wailheim)';
+  const fixName = (s) => s.replace(new RegExp(`(^|\\s)(in|im|für|bei|nach|aus|von)( der| dem)? ${HEARD}(?=[\\s,.?!]|$)`, 'gi'), (x, a, p) => `${a}${p.replace(/m$/, 'n').replace(/^I(?=n)/, 'I')} Weilheim`)
+    .replace(new RegExp(`^${HEARD}(?=[\\s,:.])`, 'i'), 'Weilheim').replace(/(^|\s)([Ii])m Weilheim(?=[\s,.?!]|$)/g, '$1$2n Weilheim');
   function unwrap(input) {
-    const s = (input || '').normalize('NFC').trim();
+    const s = fixName((input || '').normalize('NFC').trim());
     const m = /^(?:(?:okay|ok|hey|hallo|also|donna|bitte)[,\s]+)*(?:(?:kannst|könntest) du (?:mir |dir )?(?:bitte |mal |noch )*(?:aufschreiben|notieren|merken|eintragen|dazuschreiben)|(?:schreibe?|notiere?|merke?|trage?) (?:mir |dir )?(?:bitte |mal |noch )*(?:auf|ein)?)[,:]?\s+dass\s+(.+?)[?.!]*$/i.exec(s);
-    return m ? m[1].replace(new RegExp(`^(ich|wir|man) (.+) (${MODAL})$`, 'i'), '$1 $3 $2') : input;
+    return m ? m[1].replace(new RegExp(`^(ich|wir|man) (.+) (${MODAL})$`, 'i'), '$1 $3 $2') : s;
   }
   // mid: Weilheim kommt nur mitten im Satz vor ("ich muss in Weilheim schauen, ob …")
   function target(input) {
