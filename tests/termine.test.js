@@ -24,6 +24,8 @@ say('Meeting am 5. Januar von 14 bis 16 Uhr', 'Meeting', '2027-01-05', '14:00', 
 say('Meeting am fünften Januar um 10 Uhr', 'Meeting', '2027-01-05', '10:00');
 say('TÜV am 5.3.2027 um 8 Uhr', 'TÜV', '2027-03-05', '08:00');
 say('TÜV am 5. 3. um 8 Uhr', 'TÜV', '2027-03-05', '08:00');
+say('Am 5.3. 20 Stühle abholen', '20 Stühle abholen', '2027-03-05');
+say('TÜV am 5.3.28', 'TÜV', '2028-03-05');
 say('Arzt am 15. um 11 Uhr', 'Arzt', '2027-01-15', '11:00');
 say('Erinnere mich an den Zahnarzt am 3. Februar um 9 Uhr einen Tag vorher', 'Zahnarzt', '2027-02-03', '09:00', null, { remind: 1440 });
 say('Zahnarzt morgen um 10 Uhr 30 Minuten vorher erinnern', 'Zahnarzt', '2026-12-29', '10:00', null, { remind: 30 });
