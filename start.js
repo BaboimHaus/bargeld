@@ -58,6 +58,7 @@ let pendingSay = null; // „Tanken“ ohne Betrag: Kategorie für die nächste 
 function doEvent(r) {
   const p = parseEvent(r.text), quote = `Verstanden: „${r.text}“`;
   if (r.date) p.date = r.date;
+  if (p.title) p.title = Listen.eventTitle(p.title);
   if (!p.title || !p.date) { openForm(p, { isNew: true, note: quote + (p.date ? '' : ' Bitte noch den Tag wählen.') }); return null; }
   const ev = eventFrom(p), next = nextDate(ev);
   if (!next) { openForm(p, { isNew: true, note: `${quote} Der Tag liegt schon in der Vergangenheit.` }); return null; }
@@ -126,11 +127,12 @@ function handleAny(input) {
   const list = plan(input), first = list[0], only = list.length === 1;
   $('dictate-text').value = '';
   hideReply();
-  say('Was gibt’s?', input ? `„${input}“` : '');
+  say('Was gibt’s?');
   if (!first || (only && first.kind === 'none')) return say('Das habe ich nicht verstanden', input ? `„${input}“` : '');
   if (only && first.kind === 'list' && !first.text) return show(first.list);
   if (!only || first.kind !== 'expense') pendingSay = null;
   if (only && first.kind === 'unsure') {
+    say('Was gibt’s?', `„${input}“`);
     const [name, other] = first.list ? [`Liste ${listName(first.list)}`, { kind: 'list', list: first.list, text: first.text }] : ['Ausgabe', { kind: 'expense', text: first.text }];
     return reply({
       text: `Termin oder ${name}?`,

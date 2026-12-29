@@ -4,7 +4,7 @@ const ITEM_KEY = 'bargeld.listen.v1';
 const { LISTS, splitItems } = Listen;
 const listName = (key) => LISTS.find(([k]) => k === key)[1];
 
-/* Eintrag: { id, list:'todo'|'weilheim', text, done } */
+/* Eintrag: { id, list:'todo'|'weilheim', text (Kurzfassung), said (gesagt, falls anders), done } */
 let items = [];
 try {
   const data = JSON.parse(localStorage.getItem(ITEM_KEY) || '[]');
@@ -23,7 +23,7 @@ function storeItems(next) {
 let shownList = 'todo';
 // Gesprochenes als Stichpunkte anhängen; liefert die neuen Einträge
 function addItems(list, text) {
-  const added = splitItems(text).map((t) => ({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), list, text: t, done: false }));
+  const added = splitItems(text).map((x) => ({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), list, text: x.text, ...(x.said.toLowerCase() === x.text.toLowerCase() ? {} : { said: x.said }), done: false }));
   return added.length && storeItems([...items, ...added]) ? added : [];
 }
 function removeItems(list) {
@@ -53,6 +53,7 @@ function itemRow(item) {
     input.onblur = finish;
     input.onkeydown = (e) => { if (e.key === 'Enter') finish(); };
     text.replaceWith(input); input.focus();
+    if (item.said) row.append(el('small', 'said', `Gesagt: „${item.said}“`));
   };
   del.setAttribute('aria-label', `${item.text} löschen`);
   del.onclick = () => {

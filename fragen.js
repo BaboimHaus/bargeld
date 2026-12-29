@@ -114,6 +114,18 @@
     }
     return out;
   }
+  // "… und dann muss ich Müllsäcke kaufen": nach "und dann" steht das Verb vorn, das ist keine Frage
+  function asStatement(text) {
+    const m = /^(\S+) (ich|wir|mir|uns) (.+)$/i.exec(text);
+    if (m && !/\b(was|wann|wie|wo|wer|termine?)\b/i.test(m[3])) {
+      const verb = m[1].toLowerCase(), clock = /\buhr\b|\bum \d/i.test(m[3]);
+      if (/^(muss|müssen|soll|sollen|darf|dürfen|kann|können)$/.test(verb) || (verb === 'ist' && /^(mir|uns)$/i.test(m[2])) || (/^(habe?|haben|bin|sind)$/.test(verb) && clock)) return `${m[2]} ${verb} ${m[3]}`;
+    }
+    // "ist die Lampe im Flur kaputt", "kommt um 9 Uhr der Klempner"
+    const v = /^(ist|sind) ((?:der|die|das|den|ein|eine|kein|keine)\s.+)$/i.exec(text);
+    if (v) return v[2];
+    return /^(kommt|kommen) /i.test(text) && (hasDay(text) || /\buhr\b/i.test(text)) ? text.replace(/^\S+ /, '') : text;
+  }
   // -> Liste von route()-Ergebnissen. Bei mehreren Teilen ist alles entschieden, nur ein einzelner darf 'unsure'/'none' sein.
   function plan(input, now = new Date()) {
     const rough = chunks(input);
@@ -124,7 +136,8 @@
       return [r.kind === 'none' && words(input).length > 1 ? { kind: 'list', list: 'todo', text: r.text } : r];
     }
     let list = null, eventDay = null, pastDay = null;
-    return parts.map((text) => {
+    return parts.map((said, i) => {
+      const text = i && !input.normalize('NFC').includes(`${said}?`) ? asStatement(said) : said;
       const r = route(text, now), goal = target(text);
       if (r.kind === 'ask') return r;
       if (goal) list = goal.list;

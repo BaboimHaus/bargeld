@@ -1,5 +1,5 @@
 // Macht die App offline nutzbar. Bei jeder Änderung an der App VERSION erhöhen.
-const VERSION = 'bargeld-v8';
+const VERSION = 'bargeld-v9';
 const FILES = ['./', 'index.html', 'style.css', 'parser.js', 'termine.js', 'listen.js', 'fragen.js', 'app.js', 'kalender.js', 'aufgaben.js', 'start.js', 'termin.html', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
