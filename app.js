@@ -26,79 +26,60 @@ function store(next) {
 }
 
 /* ---------- Eintragen ---------- */
-const EXAMPLES = ["„Fünfzig Euro Tanken“", "„Zahnarzt am Dienstag um 14 Uhr“", "„Wann kommt der Restmüll?“", "„Wie viel habe ich diesen Monat ausgegeben?“"];
-let exampleNo = 0;
-const nextExample = () => EXAMPLES[exampleNo++ % EXAMPLES.length];
-let pendingCategory = null;
-let pendingDate = null; // „gestern …“: Tag merken, bis Betrag und Kategorie da sind
-
-function save(cents, category) {
-  const d = new Date(), today = todayStr(d), date = pendingDate || today;
+function addExpense(cents, category, date) {
+  const d = new Date(), today = todayStr(d), day = date || today;
   const entry = {
     id: d.getTime() + '-' + Math.random().toString(36).slice(2, 8),
-    date,
-    time: date === today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '',
+    date: day,
+    time: day === today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '',
     cents, category,
   };
-  if (!store([...entries, entry])) return;
+  if (!store([...entries, entry])) return null;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  resetForm();
-  toast(`${money(cents)} · ${category} ${date === today ? '' : `am ${new Date(date + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} `}gespeichert`, () => {
-    if (store(entries.filter((e) => e.id !== entry.id))) { toast('Eintrag entfernt'); renderMonth(); }
-  });
+  return entry;
 }
-function resetForm() {
-  $('amount').value = ''; $('dictate-text').value = '';
-  setPending(null); pendingDate = null;
-  document.querySelector('.manual').classList.remove('ask');
-  say('Antippen und sprechen', nextExample());
-}
+
+/* Von Hand, auf der Seite „Ausgaben“ */
+let pendingCategory = null;
 function setPending(category) {
   pendingCategory = category;
   for (const b of $('cats').children) b.setAttribute('aria-pressed', b.textContent === category);
 }
-function say(status, heard) { $('status').textContent = status; $('heard').textContent = heard || ''; }
-
-function handleText(text, date) {
-  pendingDate = date || null;
-  const r = parseExpense(text);
-  const quote = text ? `„${text}“` : '';
-  if (r.cents && r.category) return save(r.cents, r.category);
-  // Was schon bekannt ist, übernehmen und nur nach dem Rest fragen
-  setPending(r.category);
-  $('amount').value = r.cents ? (r.cents / 100).toFixed(2).replace('.', ',') : '';
-  document.querySelector('.manual').classList.toggle('ask', !!r.cents);
-  if (r.cents) say('Welche Kategorie?', quote);
-  else if (r.category) say('Betrag fehlt – nochmal sprechen oder eintippen', quote);
-  else if (r.unclear) say('Bitte nur eine Ausgabe auf einmal', quote);
-  else say('Nicht verstanden – nochmal antippen', quote);
+function saveManual(cents, category) {
+  const entry = addExpense(cents, category);
+  if (!entry) return;
+  $('amount').value = ''; setPending(null);
+  $('manual-hint').textContent = 'Betrag eintippen, dann Kategorie antippen.';
+  shown = thisMonth(); renderMonth();
+  toast(`${money(cents)} · ${category} gespeichert`, () => {
+    if (store(entries.filter((e) => e.id !== entry.id))) { toast('Eintrag entfernt'); renderMonth(); }
+  });
 }
-
 for (const c of CATEGORIES) {
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = c;
   b.onclick = () => {
     const cents = parseAmount($('amount').value);
-    if (cents) return save(cents, c);
+    if (cents) { $('amount').blur(); return saveManual(cents, c); }
     setPending(c);
-    say('Betrag fehlt');
+    $('manual-hint').textContent = 'Jetzt noch den Betrag.';
     $('amount').focus();
   };
   $('cats').append(b);
 }
 $('amount').addEventListener('keydown', (e) => {
   const cents = parseAmount($('amount').value);
-  if (e.key === 'Enter' && cents) {
-    if (pendingCategory) { $('amount').blur(); save(cents, pendingCategory); } else say('Welche Kategorie?');
-  }
+  if (e.key !== 'Enter' || !cents) return;
+  $('amount').blur();
+  if (pendingCategory) saveManual(cents, pendingCategory); else $('manual-hint').textContent = 'Jetzt noch die Kategorie antippen.';
 });
 
-/* ---------- Diktieren (für Ausgaben und Termine) ---------- */
+/* ---------- Diktieren ---------- */
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let stopVoice = null; // bricht eine laufende Aufnahme ab
 
-// ids: Elemente der Ansicht; hint: Text beim Zuhören; complete(text): genug verstanden?; settle: Pause bis zum Ende
-function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, complete, onStart, onText }) {
+// settle(text): wie lange nach dem letzten Wort gewartet wird; nochmal antippen beendet sofort
+function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onStart, onText }) {
   let rec = null;
   const tell = (s, h) => { $(status).textContent = s; $(heard).textContent = h || ''; };
   const keyboard = (message) => {
@@ -121,12 +102,12 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, com
     if (stopVoice) stopVoice();
     const r = rec = new Recognition();
     let text = '', failed = null, timer = 0;
-    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1;
+    r.lang = 'de-DE'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = true;
     const finish = () => {
       if (rec !== r) return;
       rec = null; stopVoice = null; clearTimeout(timer); clearTimeout(watchdog);
       $(mic).classList.remove('on');
-      if (failed === 'cancel') return tell('Antippen und sprechen');
+      if (failed === 'cancel') return tell('Was gibt’s?');
       if (text) return onText(text);
       if (['silent', 'not-allowed', 'service-not-allowed', 'audio-capture'].includes(failed))
         return keyboard('Mikrofon nicht verfügbar – bitte so diktieren:');
@@ -135,14 +116,15 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, com
     };
     stopVoice = () => { failed = 'cancel'; r.abort(); finish(); };
     // Manche iPhones melden sich in installierten Web-Apps gar nicht zurück
-    const watchdog = setTimeout(() => { failed = failed || 'silent'; r.abort(); finish(); }, 15000);
+    const silent = () => { failed = failed || 'silent'; r.abort(); finish(); };
+    let watchdog = setTimeout(silent, 15000);
     r.onresult = (e) => {
       text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       tell('Ich höre zu …', `„${text}“`);
       clearTimeout(timer);
       const end = () => { r.stop(); finish(); };
-      if (e.results[e.results.length - 1].isFinal) timer = setTimeout(end, 150);
-      else if (complete(text)) timer = setTimeout(end, settle);
+      clearTimeout(watchdog); watchdog = setTimeout(silent, 15000);
+      timer = setTimeout(end, settle(text));
     };
     r.onerror = (e) => { failed = failed || e.error; };
     r.onend = finish;
@@ -247,11 +229,13 @@ async function giveFile(file) {
 /* ---------- Navigation und Offline ---------- */
 function show(view) {
   if (stopVoice) stopVoice();
-  for (const v of ['add', 'month', 'cal']) $('view-' + v).hidden = v !== view;
+  const list = LISTS.some(([k]) => k === view);
+  for (const v of ['add', 'month', 'cal', 'list']) $('view-' + v).hidden = v !== (list ? 'list' : view);
   document.querySelectorAll('nav button').forEach((x) => (x.dataset.view === view ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   if (view === 'month') { shown = thisMonth(); renderMonth(); }
   if (view === 'cal') openCalendar();
-  if (view === 'add') renderSoon();
+  if (list) openList(view);
+  if (view === 'add') { greet(); renderSoon(); }
   scrollTo(0, 0);
 }
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.view);

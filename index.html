@@ -16,32 +16,28 @@
 </head>
 <body>
 <main id="view-add">
-  <h1 class="brand">Donna</h1>
+  <header class="hello">
+    <p class="brand">Donna</p>
+    <h1 id="hello"></h1>
+    <p id="today"></p>
+  </header>
   <button id="soon" type="button" hidden></button>
   <section class="voice">
     <button id="mic" class="mic" type="button" aria-label="Diktieren">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
     </button>
-    <p id="status" class="status" role="status">Antippen und sprechen</p>
-    <p id="heard" class="heard">„Fünfzig Euro Tanken“</p>
+    <p id="status" class="status" role="status">Was gibt’s?</p>
+    <p id="heard" class="heard"></p>
     <form id="dictate" hidden>
       <label for="dictate-text">Hier tippen, dann Mikrofon der Tastatur</label>
       <div class="row">
-        <input id="dictate-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Ausgabe, Termin oder Frage">
+        <input id="dictate-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach alles rein">
         <button type="submit">Los</button>
       </div>
     </form>
-    <button id="toggle-dictate" class="link" type="button">Mit der Tastatur diktieren</button>
+    <button id="toggle-dictate" class="link" type="button">Lieber tippen</button>
   </section>
-  <section id="reply" class="notice" aria-live="polite" hidden></section>
-  <section class="manual">
-    <div class="amount">
-      <label for="amount">Betrag</label>
-      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-      <span aria-hidden="true">€</span>
-    </div>
-    <div id="cats" class="cats"></div>
-  </section>
+  <section id="reply" aria-live="polite" hidden></section>
 </main>
 
 <main id="view-month" hidden>
@@ -51,12 +47,22 @@
     <button id="next" type="button" aria-label="Nächster Monat">›</button>
   </header>
   <p id="total"></p>
+  <details id="manual" class="manual">
+    <summary>Von Hand eintragen</summary>
+    <div class="amount">
+      <label for="amount">Betrag</label>
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      <span aria-hidden="true">€</span>
+    </div>
+    <p id="manual-hint" class="hint" role="status">Betrag eintippen, dann Kategorie antippen.</p>
+    <div id="cats" class="cats"></div>
+  </details>
   <div id="bars"></div>
   <div id="list"></div>
   <button id="export" class="wide" type="button">Alle Ausgaben als CSV exportieren</button>
   <section class="backup">
     <h2>Umzug und Sicherung</h2>
-    <p class="hint">Eine Datei mit allen Ausgaben und Terminen. Beim Laden kommt nur dazu, was fehlt.</p>
+    <p class="hint">Eine Datei mit allen Ausgaben, Terminen und Listen. Beim Laden kommt nur dazu, was fehlt.</p>
     <button id="backup" class="link" type="button">Alles sichern</button>
     <button id="restore" class="link" type="button">Sicherung laden</button>
     <input id="restore-file" type="file" accept=".json,application/json" hidden>
@@ -65,26 +71,6 @@
 
 <main id="view-cal" hidden>
   <h1 class="sr">Termine</h1>
-  <section class="cal-voice">
-    <button id="cal-mic" class="mic" type="button" aria-label="Termin diktieren">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
-    </button>
-    <div>
-      <p id="cal-status" class="status" role="status">Termin ansagen</p>
-      <p id="cal-heard" class="heard">„Zahnarzt am Dienstag um 14 Uhr“</p>
-    </div>
-  </section>
-  <form id="cal-dictate" hidden>
-    <label for="cal-text">Hier tippen, dann Mikrofon der Tastatur</label>
-    <div class="row">
-      <input id="cal-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Müllabfuhr jeden zweiten Mittwoch">
-      <button type="submit">Weiter</button>
-    </div>
-  </form>
-  <div class="links">
-    <button id="cal-toggle" class="link" type="button">Mit der Tastatur diktieren</button>
-    <button id="cal-new" class="link" type="button">Von Hand eintragen</button>
-  </div>
   <div id="handover" class="notice" hidden>
     <p id="handover-text"></p>
     <button id="handover-btn" class="solid" type="button">In den iPhone-Kalender</button>
@@ -97,8 +83,21 @@
   <div id="cal-grid" class="grid"></div>
   <p id="cal-legend" class="legend" hidden></p>
   <div id="cal-list" class="days"></div>
-  <button id="cal-import" class="wide" type="button">Abfallkalender oder andere Kalenderdatei laden</button>
+  <button id="cal-new" class="wide" type="button">Termin von Hand eintragen</button>
+  <button id="cal-import" class="link"  type="button">Abfallkalender oder andere Kalenderdatei laden</button>
   <input id="cal-file" type="file" accept=".ics,text/calendar" multiple hidden>
+</main>
+
+<main id="view-list" hidden>
+  <h1 id="list-name" class="brand"></h1>
+  <ul id="items" class="items"></ul>
+  <p id="list-empty" class="empty"></p>
+  <ul id="items-done" class="items"></ul>
+  <form id="list-add" class="row">
+    <input id="list-text" type="text" autocomplete="off" enterkeyhint="done" aria-label="Stichpunkt von Hand" placeholder="Von Hand dazuschreiben">
+    <button type="submit">Dazu</button>
+  </form>
+  <button id="list-clear" class="link" type="button" hidden></button>
 </main>
 
 <dialog id="ev-dialog" aria-labelledby="ev-head">
@@ -150,14 +149,18 @@
 
 <nav>
   <button type="button" data-view="add" aria-current="page">Start</button>
-  <button type="button" data-view="month">Monat</button>
+  <button type="button" data-view="month">Ausgaben</button>
   <button type="button" data-view="cal">Termine</button>
+  <button type="button" data-view="todo">To-Dos</button>
+  <button type="button" data-view="weilheim">Weilheim</button>
 </nav>
 <script src="parser.js"></script>
 <script src="termine.js"></script>
+<script src="listen.js"></script>
 <script src="fragen.js"></script>
 <script src="app.js"></script>
 <script src="kalender.js"></script>
+<script src="aufgaben.js"></script>
 <script src="start.js"></script>
 </body>
 </html>

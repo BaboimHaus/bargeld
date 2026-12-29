@@ -5,6 +5,8 @@
   const { CATEGORIES, parseExpense, findCategories, wordNumber } = root.Parser;
   const { parseEvent, agenda, occurrences, waste, todayStr, toNum, toStr, dow, monthLen, shiftMonth, parts } = root.Termine;
 
+  const { LISTS, target, isTask, chunks } = root.Listen;
+
   const WEEKDAY = /^(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)s?(morgen|früh|vormittag|mittag|nachmittag|abend)?$/;
   const MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
   const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -65,11 +67,16 @@
     return toNum(r) <= today ? r : toStr(today);
   }
 
-  // -> { kind: 'ask'|'expense'|'event'|'unsure'|'none', text, date }
+  // -> { kind: 'ask'|'expense'|'event'|'list'|'unsure'|'none', text, date, list }; unsure mit list = Termin oder Liste?
   function route(input, now = new Date()) {
     const { text, explicit } = strip(input || ''), w = words(text);
     const currency = /€|\d\s*(euro|cent)|\b(euro|euros|cent)\b/i.test(text);
     if (!explicit && isQuestion(input || '', w, currency)) return { kind: 'ask', text: input };
+    const goal = target(input);
+    if (goal && !(goal.list === 'weilheim' && currency)) {
+      const dated = goal.list === 'weilheim' && goal.text && parseEvent(goal.text, now);
+      return { kind: dated && (dated.date || dated.repeat) ? 'unsure' : 'list', list: goal.list, text: goal.text };
+    }
     const x = parseExpense(text), e = parseEvent(text, now), today = todayStr(now);
     const past = w.some((t) => PAST.test(t));
     const expense = () => ({ kind: 'expense', text, date: past ? expenseDate(text, now) : today });
@@ -83,9 +90,60 @@
     const clear = future && w.some((t) => WEEKDAY.test(t) || MONTHS.includes(t) || /^(über)?morgen$|^(jede[nrsm]?|alle|täglich|wöchentlich|monatlich|jährlich|nächste[nrsm]?|kommende[nrsm]?)$/.test(t));
     const clock = e.time && /\buhr\b|\bum\b/i.test(text);
     if ((e.date || e.repeat) && (clear || clock || !(x.cents && x.category))) return { kind: 'event', text };
+    if (!x.cents && !e.date && isTask(text)) return { kind: 'list', list: 'todo', text };
     if (x.cents || x.unclear) return expense();
     if (explicit) return { kind: 'event', text };
     return x.category ? expense() : { kind: 'none', text };
+  }
+
+  /* ---------- Mehreres in einer Ansage ---------- */
+  const hasDay = (text) => words(text).some((t) => WEEKDAY.test(t) || MONTHS.includes(t) || /^(heute|gestern|vorgestern|(über)?morgen|jede[nrsm]?|täglich|wöchentlich|monatlich|jährlich)$/.test(t))
+    || /\b(in \S+ (tag|woche|monat)|nächste \S*(woche|monat)|(am|den|zum) \d{1,2}\.|\d{1,2}\.\s*\d{1,2}\.)/i.test(text);
+  function whole(text, now) {                                            // steht der Teil für sich?
+    const r = route(text, now);
+    if (r.kind === 'expense') { const x = parseExpense(r.text); return x.cents && x.category ? 'expense' : null; }
+    if (r.kind === 'event') { const e = parseEvent(r.text, now); return e.title && e.date ? 'event' : null; }
+    return r.kind === 'list' ? 'list' : null;
+  }
+  // "50 Euro Tanken und morgen Zahnarzt" -> zwei Teile; "Sport montags und donnerstags" und "Brot und Milch" bleiben ganz
+  function cutAnd(text, now) {
+    const parts = text.split(/\s+und\s+/i), out = [parts[0]];
+    for (let i = 1; i < parts.length; i++) {
+      const left = whole(out[out.length - 1], now), rest = parts.slice(i).join(' und '), right = whole(parts[i], now) || whole(rest, now);
+      if (left && right && !(left !== 'expense' && right === 'list')) out.push(parts[i]); else out[out.length - 1] += ` und ${parts[i]}`;
+    }
+    return out;
+  }
+  // -> Liste von route()-Ergebnissen. Bei mehreren Teilen ist alles entschieden, nur ein einzelner darf 'unsure'/'none' sein.
+  function plan(input, now = new Date()) {
+    const rough = chunks(input);
+    if (!rough.length || isQuestion(rough[0], words(rough[0]), /€|\d\s*(euro|cent)|\b(euro|cent)\b/i.test(rough[0]))) return [route(input, now)];
+    const parts = rough.flatMap((c) => cutAnd(c, now));
+    if (parts.length === 1) {
+      const r = route(input, now);
+      return [r.kind === 'none' && words(input).length > 1 ? { kind: 'list', list: 'todo', text: r.text } : r];
+    }
+    let list = null, eventDay = null, pastDay = null;
+    return parts.map((text) => {
+      const r = route(text, now), goal = target(text);
+      if (r.kind === 'ask') return r;
+      if (goal) list = goal.list;
+      if (r.kind === 'expense') {
+        const x = parseExpense(r.text);
+        if (x.cents) {
+          if (hasDay(text)) pastDay = r.date;
+          return { ...r, date: hasDay(text) ? r.date : pastDay || r.date };
+        }
+      }
+      if (r.kind === 'event' || (r.kind === 'unsure' && !r.list)) {
+        const e = parseEvent(r.text, now);
+        if (e.title && e.date) {
+          if (hasDay(text)) eventDay = e.repeat ? null : e.date;
+          return { kind: 'event', text: r.text, ...(!hasDay(text) && eventDay ? { date: eventDay } : {}) };
+        }
+      }
+      return { kind: 'list', list: r.list && goal ? r.list : list || 'todo', text: goal ? goal.text : r.text };
+    }).filter((r) => r.text);
   }
 
   /* ---------- Zeitraum einer Frage ---------- */
@@ -228,14 +286,26 @@
     return { text: 'Als Nächstes:', lines: list.slice(0, 8).map((x) => line(x, now)) };
   }
 
+  /* ---------- Fragen zu den Listen ---------- */
+  function askLists(text, items, now) {
+    const s = ' ' + words(text).join(' ') + ' ', open = / (zu tun|offen|offene|offenes|erledigen|machen) |liste | to[- ]?do\S* | aufgaben /.test(s);
+    if (waste(text) || / \S*(müll|tonne)\S* /.test(s)) return null;
+    const list = / weilheim/.test(s) ? (open || / was (steht|ist|gibt es|gibt's) /.test(s) ? 'weilheim' : null)
+      : / to[- ]?do\S* | aufgaben\S* /.test(s) || (/ (was|welche) .*(zu tun|offen|erledigen) /.test(s) && !period(text, now, false)) ? 'todo' : null;
+    if (!list) return null;
+    const name = LISTS.find(([k]) => k === list)[1], rows = items.filter((i) => i.list === list && !i.done);
+    if (!rows.length) return { text: `${name}: nichts offen.` };
+    return { text: `${name}: ${rows.length} offen`, lines: rows.slice(0, 12).map((i) => `• ${i.text}`).concat(rows.length > 12 ? [`… und ${rows.length - 12} weitere`] : []) };
+  }
+
   // -> { text, lines?, web? }; web = Antwort steht nicht in den eigenen Daten
-  function answer(text, { entries, events }, now = new Date()) {
+  function answer(text, { entries, events, items = [] }, now = new Date()) {
     const s = ' ' + words(text).join(' ') + ' ';
     if (/ wie spät | wieviel uhr | wie viel uhr /.test(s)) return { text: `Es ist ${pad(now.getHours())}:${pad(now.getMinutes())} Uhr.` };
     if (/ (welcher|welchen|was für ein) (wochen)?tag (ist|haben wir) | (welches|welche) datum /.test(s) && !/ (morgen|gestern|übermorgen) /.test(s)) return { text: `Heute ist ${longDay(todayStr(now), true)}.` };
-    return askMoney(text, entries, now) || askCalendar(text, events, now)
+    return askMoney(text, entries, now) || askLists(text, items, now) || askCalendar(text, events, now)
       || { text: 'Das steht nicht in deinen Ausgaben und Terminen.', web: true };
   }
 
-  root.Fragen = { route, answer, money };
+  root.Fragen = { route, plan, answer, money };
 })(globalThis);

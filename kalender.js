@@ -307,7 +307,6 @@ function saveForm(share) {
   }
   if (!storeEvents([...events.filter((e) => e.id !== ev.id), ev])) { $('ev-error').textContent = FULL; $('ev-error').hidden = false; return; }
   $('ev-dialog').close();
-  calIdle(); $('cal-text').value = '';
   const d = nextDate(ev);
   calMonth = { y: Number(d.slice(0, 4)), m: Number(d.slice(5, 7)) - 1 }; calDay = null;
   renderCalendar();
@@ -317,7 +316,6 @@ function saveForm(share) {
 $('ev-form').onsubmit = (e) => { e.preventDefault(); saveForm(true); };
 $('ev-save-only').onclick = () => saveForm(false);
 $('ev-cancel').onclick = () => { $('ev-dialog').close(); };
-$('ev-dialog').addEventListener('close', () => calIdle());
 
 function change(next, text) {
   const before = events, sent = editing.ev.sent;
@@ -329,23 +327,6 @@ function change(next, text) {
 $('ev-delete').onclick = () => change(events.filter((e) => e.id !== editing.ev.id), 'Termin gelöscht.');
 $('ev-skip').onclick = () => change(events.map((e) => (e.id === editing.ev.id ? { ...e, rev: (e.rev || 0) + 1, skip: [...(e.skip || []), editing.start] } : e)), 'Tag gestrichen.');
 $('cal-new').onclick = () => openForm({ date: calDay || '' }, { isNew: true });
-
-/* ---------- Termin ansagen ---------- */
-function calIdle() { $('cal-status').textContent = 'Termin ansagen'; $('cal-heard').textContent = '„Zahnarzt am Dienstag um 14 Uhr“'; }
-setupVoice({
-  mic: 'cal-mic', status: 'cal-status', heard: 'cal-heard', form: 'cal-dictate', input: 'cal-text', toggle: 'cal-toggle',
-  hint: 'Was, wann und wie oft', settle: 2000,
-  complete: (text) => { const p = parseEvent(text); return p.title && p.date; },
-  onStart: () => {},
-  onText: (text) => {
-    const p = parseEvent(text);
-    const note = [`Verstanden: „${text}“`, p.date ? '' : 'Bitte noch den Tag wählen.',
-      p.repeat && p.repeat.interval > 1 && p.date ? `Los geht es am ${longDay(p.date)}. Stimmt die Woche nicht, ändere den Tag.` : ''].filter(Boolean).join(' ');
-    $('cal-status').textContent = 'Bitte prüfen'; $('cal-heard').textContent = '';
-    openForm(p, { isNew: true, note });
-  },
-});
-if (!Recognition) $('cal-status').textContent = 'Termin diktieren';
 
 /* ---------- Kalenderdatei laden ---------- */
 let incoming = [];
