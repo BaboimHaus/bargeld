@@ -75,18 +75,32 @@ $('amount').addEventListener('keydown', (e) => {
 });
 
 /* ---------- Diktieren ---------- */
+const APP_VERSION = 12; // gleich wie VERSION in sw.js
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let stopVoice = null; // bricht eine laufende Aufnahme ab
 
 // settle(text): wie lange nach dem letzten Wort gewartet wird; nochmal antippen beendet sofort
 function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onStart, onText }) {
-  let rec = null;
+  let rec = null, misses = 0;
   const tell = (s, h) => { $(status).textContent = s; $(heard).textContent = h || ''; };
   const keyboard = (message) => {
     $(form).hidden = false; $(toggle).hidden = true;
     if (message) tell(message);
   };
-  $(toggle).onclick = () => { keyboard(); $(input).focus(); };
+  // iOS-Fehler (WebKit 321436): Aufnahme läuft, liefert aber weder Text noch Meldung, bis die App neu startet.
+  // Dann öffnet der große Knopf das Textfeld, damit das Mikrofon der Tastatur übernimmt.
+  let stuck = false;
+  const useKeyboard = (why) => {
+    stuck = true; keyboard();
+    $(toggle).hidden = false; $(toggle).textContent = 'Großes Mikrofon nochmal versuchen';
+    tell('Das iPhone-Mikrofon hängt', `Tippe nochmal auf den großen Knopf und nimm das Mikrofon der Tastatur. ${why}`);
+  };
+  $(toggle).onclick = () => {
+    if (!stuck) { keyboard(); return $(input).focus(); }
+    stuck = false; misses = 0;
+    $(form).hidden = true; $(toggle).textContent = 'Lieber tippen';
+    $(mic).onclick();
+  };
   $(form).onsubmit = (e) => {
     e.preventDefault();
     const text = $(input).value.trim();
@@ -97,7 +111,7 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onS
     keyboard('Diktieren');
     return;
   }
-  let ending = null, since = 0, misses = 0; // ending: alte Aufnahme, die das iPhone noch nicht freigegeben hat
+  let ending = null, since = 0; // ending: alte Aufnahme, die das iPhone noch nicht freigegeben hat
   function listen(retry) {
     const r = rec = new Recognition(), began = Date.now();
     let text = '', failed = null, timer = 0, watchdog = 0;
@@ -112,17 +126,16 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onS
       $(mic).classList.remove('on');
       if (failed === 'cancel') return tell('Was gibt’s?');
       if (text) { misses = 0; return onText(text); }
-      if (['silent', 'not-allowed', 'service-not-allowed', 'audio-capture'].includes(failed))
-        return keyboard('Mikrofon nicht verfügbar – bitte so diktieren:');
       if (failed === 'network') return keyboard('Spracherkennung braucht Internet – oder so:');
       const why = `(${failed || 'ohne Meldung'}, ${(took / 1000).toFixed(1).replace('.', ',')} s)`;
-      if (++misses > 1) { keyboard(); return tell('Wieder nichts gehört', `Tippe unten ins Feld und nimm das Mikrofon der Tastatur. ${why}`); }
+      if (++misses > 1 || ['silent', 'not-allowed', 'service-not-allowed', 'audio-capture'].includes(failed)) return useKeyboard(why);
       tell('Nichts gehört – nochmal antippen', why);
     };
     stopVoice = () => { failed = 'cancel'; r.abort(); finish(); };
-    // Manche iPhones melden sich in installierten Web-Apps gar nicht zurück
     const silent = () => { failed = failed || 'silent'; r.abort(); finish(); };
-    watchdog = setTimeout(silent, 15000);
+    watchdog = setTimeout(silent, 8000);
+    // Von Hand beendet: kommt darauf keine Antwort, hängt die Aufnahme
+    r.byHand = () => { r.stop(); if (text) finish(); else { clearTimeout(watchdog); watchdog = setTimeout(silent, 800); } };
     r.onresult = (e) => {
       text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim() || text;
       if (rec !== r || !text) return;
@@ -140,16 +153,18 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, onS
   function begin(retry) {
     let waited = 0, off = false;
     stopVoice = () => { off = true; stopVoice = null; rec = null; $(mic).classList.remove('on'); tell('Was gibt’s?'); };
-    rec = { stop: () => stopVoice() };
+    rec = { byHand: () => stopVoice() };
     const go = () => {
       if (off) return;
       if (ending && waited < 1000) { waited += 100; setTimeout(go, 100); return; }
+      if (ending) { ending.abort(); ending = null; }
       listen(retry);
     };
     if (retry) setTimeout(go, 300); else go();
   }
   $(mic).onclick = () => {
-    if (rec) return Date.now() - since > 700 ? rec.stop() : undefined; // versehentlicher Doppeltipp
+    if (rec) return Date.now() - since > 700 ? rec.byHand() : undefined; // versehentlicher Doppeltipp
+    if (stuck) { $(input).focus(); return tell('Jetzt das Mikrofon der Tastatur', 'Sprechen, dann auf „Los“ tippen'); }
     if (stopVoice) stopVoice();
     since = Date.now();
     onStart();
@@ -263,4 +278,18 @@ function show(view) {
   scrollTo(0, 0);
 }
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.view);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('version').textContent = `Version ${APP_VERSION}`;
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, hadOld = !!sw.controller;
+  let fresh = false;
+  // Neue Version sofort zeigen, aber nie mitten im Sprechen, Tippen oder Bearbeiten
+  const swap = () => {
+    if (!fresh) return;
+    const busy = stopVoice || !$('reply').hidden || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || $('dictate-text').value;
+    if (document.hidden || !busy) { fresh = false; location.reload(); } else setTimeout(swap, 3000);
+  };
+  sw.addEventListener('controllerchange', () => { if (hadOld) { fresh = true; swap(); } });
+  sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
