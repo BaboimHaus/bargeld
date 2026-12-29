@@ -44,6 +44,8 @@ plan('Schreib mir auf, dass ich Batterien kaufen muss', ['todo', 'ich muss Batte
 plan('Am Samstag um 15 Uhr Übergabe in Weilheim', ['event', 'Am Samstag um 15 Uhr Übergabe in Weilheim']);
 plan('Wann kommt der Restmüll in Weilheim', ['ask', 'Wann kommt der Restmüll in Weilheim']);
 plan('50 Euro Tanken in Weilheim', ['expense', '50 Euro Tanken in Weilheim', '2026-12-30']);
+plan('Ich müsste mal wieder das Saunalicht im Weiland prüfen', ['weilheim', 'Ich müsste mal wieder das Saunalicht prüfen']);
+plan('Weinheim neue Handtücher kaufen', ['weilheim', 'neue Handtücher kaufen']);
 plan('Morgen Kino und essen gehen', ['event', 'Morgen Kino und essen gehen']);
 plan('Am Freitag um 10 Uhr Zahnarzt und dann um 14 Uhr Friseur', ['event', 'Am Freitag um 10 Uhr Zahnarzt'], ['event', 'um 14 Uhr Friseur', '2027-01-01']);
 plan('Weilheim Bettwäsche waschen und dann Heizung prüfen und außerdem 30 Euro Lebensmittel', ['weilheim', 'Bettwäsche waschen'], ['weilheim', 'Heizung prüfen'], ['expense', '30 Euro Lebensmittel', '2026-12-30']);

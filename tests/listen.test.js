@@ -32,7 +32,7 @@ for (const [t, want] of [
   ['Dringend den Klempner anrufen', ['Klempner anrufen – dringend']],
   ['ein Kilo Mehl und zwei Liter Milch kaufen', ['Ein Kilo Mehl und zwei Liter Milch kaufen']],
   ['Den Schlüssel in der Garage suchen', ['Schlüssel in der Garage suchen']],
-  ['Ich glaube wir müssten halt mal wieder die Betten neu beziehen oder so', ['Wieder Betten neu beziehen']],
+  ['Ich glaube wir müssten halt mal wieder die Betten neu beziehen oder so', ['Betten neu beziehen']],
   ['Milch kaufen und dann Milch kaufen', ['Milch kaufen']],
   ['Zimmer 3 noch putzen', ['Zimmer 3 putzen']],
   ['Zwei mal lüften', ['Zwei mal lüften']],
@@ -60,6 +60,14 @@ for (const [t, want] of [
   ['Ich muss die Gruppe fragen ob sie Bettwäsche braucht', ['Gruppe fragen: Bettwäsche nötig?']],
   ['Ich muss gucken wie viele Decken wir noch haben', ['Klären: wie viele Decken']],
   ['Ich muss schauen ob der Hausmeister Zeit hat', ['Prüfen: Hausmeister Zeit hat']],
+  ['Ich müsste mal wieder das Saunalicht prüfen ob das Licht funktioniert in der Sauna', ['Saunalicht kontrollieren']],
+  ['Ich müsste mal wieder prüfen ob das Licht funktioniert in der Sauna', ['Licht in der Sauna kontrollieren']],
+  ['Ich müsste mal wieder die Heizung kontrollieren', ['Heizung kontrollieren']],
+  ['Ich sollte mal wieder die Oma anrufen und fragen wie es ihr geht', ['Oma anrufen']],
+  ['Ich muss beim Klempner anrufen dass er mal nach der Heizung schaut', ['Beim Klempner anrufen (Heizung kontrollieren)']],
+  ['das Licht in der Sauna geht nicht muss ich mal reparieren', ['Licht in der Sauna reparieren']],
+  ['im Bad ist der Abfluss verstopft da müssen wir was machen', ['Im Bad Abfluss verstopft']],
+  ['Ich müsste mir mal wieder neue Schuhe kaufen', ['Neue Schuhe kaufen']],
   ['', []], ['und', []],
 ]) eq(t, Listen.splitItems(t).map((x) => x.text), want);
 for (const [t, want] of [
