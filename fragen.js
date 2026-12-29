@@ -5,7 +5,7 @@
   const { CATEGORIES, parseExpense, findCategories, wordNumber } = root.Parser;
   const { parseEvent, agenda, occurrences, waste, todayStr, toNum, toStr, dow, monthLen, shiftMonth, parts } = root.Termine;
 
-  const { LISTS, target, isTask, chunks } = root.Listen;
+  const { LISTS, target, isTask, chunks, unwrap } = root.Listen;
 
   const WEEKDAY = /^(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)s?(morgen|früh|vormittag|mittag|nachmittag|abend)?$/;
   const MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
@@ -75,7 +75,7 @@
     const goal = target(input);
     if (goal && !(goal.list === 'weilheim' && currency)) {
       const dated = goal.list === 'weilheim' && goal.text && parseEvent(goal.text, now);
-      return { kind: dated && (dated.date || dated.repeat) ? 'unsure' : 'list', list: goal.list, text: goal.text };
+      if (!(goal.mid && dated && (dated.date || dated.repeat))) return { kind: dated && (dated.date || dated.repeat) ? 'unsure' : 'list', list: goal.list, text: goal.text };
     }
     const x = parseExpense(text), e = parseEvent(text, now), today = todayStr(now);
     const past = w.some((t) => PAST.test(t));
@@ -128,6 +128,7 @@
   }
   // -> Liste von route()-Ergebnissen. Bei mehreren Teilen ist alles entschieden, nur ein einzelner darf 'unsure'/'none' sein.
   function plan(input, now = new Date()) {
+    input = unwrap(input);
     const rough = chunks(input);
     if (!rough.length || isQuestion(rough[0], words(rough[0]), /€|\d\s*(euro|cent)|\b(euro|cent)\b/i.test(rough[0]))) return [route(input, now)];
     const parts = rough.flatMap((c) => cutAnd(c, now));
@@ -140,7 +141,7 @@
       const text = i && !input.normalize('NFC').includes(`${said}?`) ? asStatement(said) : said;
       const r = route(text, now), goal = target(text);
       if (r.kind === 'ask') return r;
-      if (goal) list = goal.list;
+      if (goal && r.kind === 'list') list = goal.list;
       if (r.kind === 'expense') {
         const x = parseExpense(r.text);
         if (x.cents) {
