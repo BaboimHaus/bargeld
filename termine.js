@@ -114,7 +114,7 @@
     const raw = (text || '').normalize('NFC').trim()
       .replace(/(\d{1,2})[:.](\d{2})\s*uhr/gi, '$1:$2 Uhr')
       .replace(/(\d)\s*(uhr)/gi, '$1 $2')
-      .replace(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2}(?!\d|:|\s*uhr))?/gi, (x, d, m, y) => (Number(m) > 12 ? x : `${d}.${m}.${y || ''} `))
+      .replace(/(\d{1,2})\.\s*(\d{1,2})\.(?:\s*(20\d\d)(?!\d)|(\d{2})(?!\d|:|\s*uhr))?/gi, (x, d, m, y, y2) => (Number(m) > 12 ? x : `${d}.${m}.${y || y2 || ''} `))
       .replace(/(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)(morgen|früh|vormittag|mittag|nachmittag|abend|nacht)/gi, '$1 $2')
       .split(/\s+/).filter(Boolean);
     const t = raw.map((w) => { const l = w.toLowerCase().replace(/[,;!?]+$/, ''); return /\d\.$/.test(l) ? l : l.replace(/\.$/, ''); });

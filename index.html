@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bargeld</title>
+<title>Donna</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f4f6f3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121715" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bargeld">
+<meta name="apple-mobile-web-app-title" content="Donna">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -16,10 +16,10 @@
 </head>
 <body>
 <main id="view-add">
-  <h1 class="sr">Ausgabe eintragen</h1>
+  <h1 class="brand">Donna</h1>
   <button id="soon" type="button" hidden></button>
   <section class="voice">
-    <button id="mic" class="mic" type="button" aria-label="Ausgabe diktieren">
+    <button id="mic" class="mic" type="button" aria-label="Diktieren">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
     </button>
     <p id="status" class="status" role="status">Antippen und sprechen</p>
@@ -27,12 +27,13 @@
     <form id="dictate" hidden>
       <label for="dictate-text">Hier tippen, dann Mikrofon der Tastatur</label>
       <div class="row">
-        <input id="dictate-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Fünfzig Euro Tanken">
-        <button type="submit">Sichern</button>
+        <input id="dictate-text" type="text" autocomplete="off" enterkeyhint="done" placeholder="Ausgabe, Termin oder Frage">
+        <button type="submit">Los</button>
       </div>
     </form>
     <button id="toggle-dictate" class="link" type="button">Mit der Tastatur diktieren</button>
   </section>
+  <section id="reply" class="notice" aria-live="polite" hidden></section>
   <section class="manual">
     <div class="amount">
       <label for="amount">Betrag</label>
@@ -53,6 +54,13 @@
   <div id="bars"></div>
   <div id="list"></div>
   <button id="export" class="wide" type="button">Alle Ausgaben als CSV exportieren</button>
+  <section class="backup">
+    <h2>Umzug und Sicherung</h2>
+    <p class="hint">Eine Datei mit allen Ausgaben und Terminen. Beim Laden kommt nur dazu, was fehlt.</p>
+    <button id="backup" class="link" type="button">Alles sichern</button>
+    <button id="restore" class="link" type="button">Sicherung laden</button>
+    <input id="restore-file" type="file" accept=".json,application/json" hidden>
+  </section>
 </main>
 
 <main id="view-cal" hidden>
@@ -141,13 +149,15 @@
 <div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo" type="button">Rückgängig</button></div>
 
 <nav>
-  <button type="button" data-view="add" aria-current="page">Eintragen</button>
+  <button type="button" data-view="add" aria-current="page">Start</button>
   <button type="button" data-view="month">Monat</button>
   <button type="button" data-view="cal">Termine</button>
 </nav>
 <script src="parser.js"></script>
 <script src="termine.js"></script>
+<script src="fragen.js"></script>
 <script src="app.js"></script>
 <script src="kalender.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

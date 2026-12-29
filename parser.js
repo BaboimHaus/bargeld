@@ -168,5 +168,5 @@
     return d && d.cents > 0 && d.cents < 10000000 ? d.cents : null;
   }
 
-  root.Parser = { CATEGORIES, parseExpense, parseAmount, wordNumber };
+  root.Parser = { CATEGORIES, parseExpense, parseAmount, wordNumber, findCategories: (text) => findCategories(tokenize(text)) };
 })(globalThis);

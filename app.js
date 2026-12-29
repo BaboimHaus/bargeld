@@ -26,28 +26,32 @@ function store(next) {
 }
 
 /* ---------- Eintragen ---------- */
+const EXAMPLES = ["„Fünfzig Euro Tanken“", "„Zahnarzt am Dienstag um 14 Uhr“", "„Wann kommt der Restmüll?“", "„Wie viel habe ich diesen Monat ausgegeben?“"];
+let exampleNo = 0;
+const nextExample = () => EXAMPLES[exampleNo++ % EXAMPLES.length];
 let pendingCategory = null;
+let pendingDate = null; // „gestern …“: Tag merken, bis Betrag und Kategorie da sind
 
 function save(cents, category) {
-  const d = new Date();
+  const d = new Date(), today = todayStr(d), date = pendingDate || today;
   const entry = {
     id: d.getTime() + '-' + Math.random().toString(36).slice(2, 8),
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    date,
+    time: date === today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '',
     cents, category,
   };
   if (!store([...entries, entry])) return;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   resetForm();
-  toast(`${money(cents)} · ${category} gespeichert`, () => {
+  toast(`${money(cents)} · ${category} ${date === today ? '' : `am ${new Date(date + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} `}gespeichert`, () => {
     if (store(entries.filter((e) => e.id !== entry.id))) { toast('Eintrag entfernt'); renderMonth(); }
   });
 }
 function resetForm() {
   $('amount').value = ''; $('dictate-text').value = '';
-  setPending(null);
+  setPending(null); pendingDate = null;
   document.querySelector('.manual').classList.remove('ask');
-  say('Antippen und sprechen', '„Fünfzig Euro Tanken“');
+  say('Antippen und sprechen', nextExample());
 }
 function setPending(category) {
   pendingCategory = category;
@@ -55,7 +59,8 @@ function setPending(category) {
 }
 function say(status, heard) { $('status').textContent = status; $('heard').textContent = heard || ''; }
 
-function handleText(text) {
+function handleText(text, date) {
+  pendingDate = date || null;
   const r = parseExpense(text);
   const quote = text ? `„${text}“` : '';
   if (r.cents && r.category) return save(r.cents, r.category);
@@ -147,13 +152,6 @@ function setupVoice({ mic, status, heard, form, input, toggle, hint, settle, com
     try { r.start(); } catch (e) { failed = 'not-allowed'; finish(); }
   };
 }
-setupVoice({
-  mic: 'mic', status: 'status', heard: 'heard', form: 'dictate', input: 'dictate-text', toggle: 'toggle-dictate',
-  hint: 'Betrag und Kategorie', settle: 1200,
-  complete: (text) => { const p = parseExpense(text); return p.cents && p.category; },
-  onStart: () => { setPending(null); $('amount').value = ''; },
-  onText: handleText,
-});
 document.addEventListener('visibilitychange', () => { if (document.hidden && stopVoice) stopVoice(); });
 
 /* ---------- Hinweis mit Rückgängig ---------- */
@@ -231,9 +229,12 @@ function buildCsv() {
     ...rows.map((e) => [e.date.split('-').reverse().join('.'), e.time, (e.cents / 100).toFixed(2).replace('.', ','), e.category].join(';')),
   ].join('\r\n') + '\r\n';
 }
-$('export').onclick = async () => {
+$('export').onclick = () => {
   const d = new Date();
-  const file = new File([buildCsv()], `bargeld-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.csv`, { type: 'text/csv' });
+  return giveFile(new File([buildCsv()], `ausgaben-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.csv`, { type: 'text/csv' }));
+};
+// Datei über das Teilen-Menü oder als Download herausgeben
+async function giveFile(file) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -241,7 +242,7 @@ $('export').onclick = async () => {
   a.href = URL.createObjectURL(file); a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-};
+}
 
 /* ---------- Navigation und Offline ---------- */
 function show(view) {

@@ -1,7 +1,7 @@
 {
-  "name": "Bargeld",
-  "short_name": "Bargeld",
-  "description": "Bargeldausgaben per Sprache erfassen",
+  "name": "Donna",
+  "short_name": "Donna",
+  "description": "Persönliche Assistenz: Ausgaben, Termine und Fragen per Sprache",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

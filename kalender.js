@@ -109,6 +109,7 @@ function placeMarks() {
 const KINDS = [['rest', 'Restmüll'], ['bio', 'Bio'], ['papier', 'Papier'], ['gelb', 'Gelb'], ['gift', 'Giftmobil']];
 
 function renderCalendar() {
+  calMonth = calMonth || thisMonth();
   const today = todayStr();
   const { y, m } = calMonth;
   const first = toNum(`${monthKey(calMonth)}-01`), len = new Date(y, m + 1, 0).getDate(), lead = Termine.dow(first);

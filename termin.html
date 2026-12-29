@@ -13,7 +13,7 @@
   <h1 id="title">Termin übernehmen</h1>
   <p id="info"></p>
   <a id="go" class="solid button big" hidden>Zum iPhone-Kalender hinzufügen</a>
-  <p id="hint" class="hint" hidden>Danach zurück zur App Bargeld wechseln.</p>
+  <p id="hint" class="hint" hidden>Danach zurück zur App Donna wechseln.</p>
   <details id="more" hidden>
     <summary>Es passiert nichts?</summary>
     <a id="second" class="link button">Weg 2 versuchen</a>
@@ -32,7 +32,7 @@ const $ = (id) => document.getElementById(id);
     ics = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
     r = Termine.parseIcs(ics);
   } catch (e) { r = null; }
-  if (!r || !r.valid || !r.events.length) { $('info').textContent = 'Hier ist kein Termin angekommen. Bitte öffne ihn noch einmal aus der App Bargeld.'; return; }
+  if (!r || !r.valid || !r.events.length) { $('info').textContent = 'Hier ist kein Termin angekommen. Bitte öffne ihn noch einmal aus der App Donna.'; return; }
   const ev = r.events[0];
   $('title').textContent = r.events.length === 1 ? ev.title : `${r.events.length} Termine`;
   $('info').textContent = r.events.length === 1

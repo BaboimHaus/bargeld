@@ -115,3 +115,16 @@ a.button { display: block; width: 100%; text-align: center; text-decoration: non
 .big { min-height: 60px; line-height: 60px; font-size: 19px; }
 details { margin-top: 28px; color: var(--muted); }
 summary { padding: 10px 0; }
+
+/* ---------- Startseite: Antwort ---------- */
+#reply { margin: 0; }
+#reply p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+#reply ul { margin: 6px 0 0; padding: 0; list-style: none; }
+#reply li { padding: 3px 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 4px -10px -8px; }
+.actions .link { font-weight: 600; }
+.actions a.link { display: inline-flex; align-items: center; text-decoration: none; }
+.brand { margin: 0; text-align: center; font-size: 20px; letter-spacing: .02em; color: var(--accent); }
+.backup { margin-top: 28px; }
+.backup h2 { margin: 0; font-size: 17px; }
+.backup .link { padding-left: 0; margin-right: 16px; font-weight: 600; }
