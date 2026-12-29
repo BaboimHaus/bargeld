@@ -37,6 +37,13 @@ plan('Klempner anrufen und dann kommt am Freitag um 9 Uhr der Maler', ['todo', '
 plan('Klempner anrufen. Wann kommt der Klempner?', ['todo', 'Klempner anrufen'], ['ask', 'Wann kommt der Klempner']);
 plan('Klempner anrufen. Habe ich morgen Termine?', ['todo', 'Klempner anrufen'], ['ask', 'Habe ich morgen Termine']);
 plan('Klempner anrufen. Muss ich morgen arbeiten?', ['todo', 'Klempner anrufen'], ['ask', 'Muss ich morgen arbeiten']);
+plan('Ich muss in Weilheim schauen, ob das Saunalicht wieder geht', ['weilheim', 'Ich muss schauen, ob das Saunalicht wieder geht']);
+plan('Die Tür in Weilheim klemmt', ['weilheim', 'Die Tür klemmt']);
+plan('Ich muss Weilheim noch putzen', ['weilheim', 'Ich muss Weilheim noch putzen']);
+plan('Schreib mir auf, dass ich Batterien kaufen muss', ['todo', 'ich muss Batterien kaufen']);
+plan('Am Samstag um 15 Uhr Übergabe in Weilheim', ['event', 'Am Samstag um 15 Uhr Übergabe in Weilheim']);
+plan('Wann kommt der Restmüll in Weilheim', ['ask', 'Wann kommt der Restmüll in Weilheim']);
+plan('50 Euro Tanken in Weilheim', ['expense', '50 Euro Tanken in Weilheim', '2026-12-30']);
 plan('Morgen Kino und essen gehen', ['event', 'Morgen Kino und essen gehen']);
 plan('Am Freitag um 10 Uhr Zahnarzt und dann um 14 Uhr Friseur', ['event', 'Am Freitag um 10 Uhr Zahnarzt'], ['event', 'um 14 Uhr Friseur', '2027-01-01']);
 plan('Weilheim Bettwäsche waschen und dann Heizung prüfen und außerdem 30 Euro Lebensmittel', ['weilheim', 'Bettwäsche waschen'], ['weilheim', 'Heizung prüfen'], ['expense', '30 Euro Lebensmittel', '2026-12-30']);
